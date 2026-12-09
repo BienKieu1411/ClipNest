@@ -1,75 +1,56 @@
 <div align="center">
 
-<img src="./Images/HappyCopy.png" width="120" style="border-radius: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);" alt="HappyCopy logo">
+<img src="./Images/ClipNest.png" width="120" alt="ClipNest logo">
 <br></br>
 
-[![Platform](https://img.shields.io/badge/platform-macOS-green)](https://www.apple.com/macos) [![Swift](https://img.shields.io/badge/Swift-5.9-orange)](https://swift.org) ![Version](https://img.shields.io/badge/version-1.1.4-blue)
+[![Platform](https://img.shields.io/badge/platform-macOS-green)](https://www.apple.com/macos) [![Swift](https://img.shields.io/badge/Swift-5-orange)](https://swift.org) ![Version](https://img.shields.io/badge/version-2.0-blue)
 
 </div>
 
 ## Overview
 
-A lightweight, native macOS clipboard manager that lives in your menu bar. HappyCopy automatically saves your clipboard history and lets you quickly access previously copied items.
+ClipNest is a lightweight, native macOS clipboard manager that lives in your menu bar. It keeps a history of what you copy (text, links and images) and lets you bring any item back with a shortcut and a few keystrokes.
 
-<div align="center">
-    <img src="./Images/Screenshot.png" width=400 style="border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.15);"
-       alt="HappyCopy logo">
-</div>
+ClipNest is a personal fork of [HappyCopy](https://github.com/nhhoang4075/happycopy) by Nguyen Huy Hoang (the upstream repository has no license file, so this fork is for personal use).
 
 ## Features
 
-- **Clipboard History**: Automatically tracks and stores text, URLs, and images copied to your clipboard
-- **Menu Bar Access**: Quick access through a clean, native menu bar interface
-- **Smart Type Detection**: Automatically recognizes and categorizes text, URLs, and images
-- **Search & Filter**: Quickly find items with built-in search and type filtering
-- **Image Support**: Full support for images with preview, format detection, and automatic compression for large files
-- **Configurable Storage**: Set maximum items and auto-delete periods
-- **Launch at Login**: Optional system startup integration
-- **Notifications**: Get notified when your clipboard is nearing capacity
-- **Multi-language**: Support for English and Vietnamese
+- **Clipboard history** for text, URLs and images, with type detection and a built-in search.
+- **Global shortcut** (default ⇧⌘V, configurable) opens the history from any app.
+- **Keyboard first**: type to search, ↑/↓ to move, Return to copy, ⌘1–⌘9 to pick an item, ⌘P to pin, ⌘⌫ to delete, Esc to close.
+- **Pins**: keep important items on top; pinned items are never auto-deleted or trimmed.
+- **Duplicates merge**: copying the same thing again moves it to the top.
+- **Private by default**: copies marked as concealed by password managers are never recorded, and you can ignore whole apps.
+- **Direct paste** (optional): paste the chosen item straight into the previous app. Needs Accessibility permission.
+- **Source app** shown on every item.
+- **Fast and light**: history is stored as a small JSON file, images live in separate files with cached thumbnails, and search never decodes images.
+- **Configurable storage**: maximum items and auto-delete period; launch at login; notifications when nearly full.
+- **English and Vietnamese**.
 
 ## Requirements
 
 - macOS 14.6 or later
 
-## Installation
+## Build
 
-### From Source
+With Xcode: open `HappyCopy.xcodeproj` and run (⌘R).
 
-1. Clone the repository:
+Without Xcode (Command Line Tools only):
 
 ```bash
-git clone https://github.com/nhhoang4075/happycopy.git
+scripts/build.sh          # produces build/ClipNest.app (ad-hoc signed)
+scripts/test.sh           # runs the logic tests
 ```
 
-2. Open the project in Xcode
-
-3. Build and run (⌘R) or archive for distribution
+Because the app is ad-hoc signed, macOS may ask you to allow it the first time, and the Accessibility permission for direct paste must be granted again after each rebuild.
 
 ## Usage
 
-1. **Launch HappyCopy**: Click the sparkle clipboard icon in your menu bar
-2. **View History**: Click the menu bar icon to see your clipboard history
-3. **Copy Item**: Click any item to copy it back to your clipboard
-4. **Search**: Use the search bar to filter items by content
-5. **Filter**: Use the dropdown to filter by type (All/Text/Image/URL)
-6. **Preview Images**: Hover over images and click the preview button to see full size
-7. **Delete Items**: Hover over items to reveal the delete button, or use the trash icon to clear filtered items/all history
-8. **Settings**: Click the gear icon to configure preferences
-
-## Configuration
-
-### Settings Options
-
-- **Launch at Login**: Automatically start HappyCopy when you log in
-- **Show Notifications**: Receive alerts when clipboard is near capacity
-- **Maximum Items**: Choose how many items to keep (50/100/200/500)
-- **Auto-delete After**: Automatically remove old items after selected period (1/3/7/30 days or never)
-
-### Storage
-
-Clipboard history is stored locally. Images larger than 5MB are automatically compressed to JPEG format to save space.
+1. Click the clipboard icon in the menu bar, or press the shortcut (⇧⌘V).
+2. Type to filter, use ↑/↓, press Return or click an item to copy it back.
+3. Hover an item to pin, preview (images) or delete it.
+4. Open Settings (gear icon) to change the shortcut, storage limits, direct paste and ignored apps.
 
 ## Privacy
 
-HappyCopy stores all clipboard data locally on your Mac. No data is transmitted over the network or shared with third parties. The app runs in a sandboxed environment for enhanced security.
+ClipNest stores everything locally on your Mac, inside the app sandbox. It makes no network connections and sends no data anywhere.

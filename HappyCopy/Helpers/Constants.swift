@@ -11,7 +11,7 @@ struct AppInfo {
     static var name: String {
         Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String
         ?? Bundle.main.infoDictionary?["CFBundleName"] as? String
-        ?? "Clipboard"
+        ?? "ClipNest"
     }
     
     static var version: String {

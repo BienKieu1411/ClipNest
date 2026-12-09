@@ -167,7 +167,7 @@ struct SettingsView: View {
     
     @ViewBuilder
     private func settingsSection<Content: View>(
-        title: String,
+        title: LocalizedStringKey,
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
