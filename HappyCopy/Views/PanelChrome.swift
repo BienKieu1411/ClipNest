@@ -19,7 +19,8 @@ final class ClipPanel: NSPanel {
         hidesOnDeactivate = false
         isOpaque = false
         backgroundColor = .clear
-        hasShadow = true
+        // The window shadow follows the rectangular frame and shows as a dark outline around the rounded glass.
+        hasShadow = false
         isMovableByWindowBackground = true
         isReleasedWhenClosed = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
@@ -57,6 +58,11 @@ enum PanelChrome {
     static func make(content: NSView, cornerRadius: CGFloat) -> (root: NSView, backdrop: NSView) {
         let root = NSView()
         root.wantsLayer = true
+        if cornerRadius > 0 {
+            root.layer?.cornerRadius = cornerRadius
+            root.layer?.cornerCurve = .continuous
+            root.layer?.masksToBounds = true
+        }
 
         let backdrop = makeBackdrop(cornerRadius: cornerRadius)
         backdrop.frame = root.bounds
