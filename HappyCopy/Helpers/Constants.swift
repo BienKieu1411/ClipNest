@@ -26,3 +26,8 @@ struct AppInfo {
         "\(version).\(build)"
     }
 }
+
+extension Notification.Name {
+    /// Posted by the app delegate after the popover opens, so the view can reset search and focus.
+    static let popoverDidShow = Notification.Name("popoverDidShow")
+}

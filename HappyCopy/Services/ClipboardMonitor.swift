@@ -152,7 +152,7 @@ class ClipboardMonitor: ObservableObject {
 
     // MARK: - Actions
 
-    func copyItem(_ item: ClipboardItem, plainTextOnly: Bool = false) {
+    func copyItem(_ item: ClipboardItem) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
 

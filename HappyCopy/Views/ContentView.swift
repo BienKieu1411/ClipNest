@@ -3,151 +3,178 @@
 //  HappyCopy
 //
 //  Created by Nguyen Huy Hoang on 3/11/25.
-//  Enhanced with Image Preview Feature
 //
 
 import SwiftUI
 
 struct ContentView: View {
     @ObservedObject var monitor: ClipboardMonitor
-    @State private var hoveredItemID: UUID?
+    /// Called after an item was copied (the host closes the popover and may paste).
+    var onChosen: () -> Void = {}
+    var onClose: () -> Void = {}
+
     @State private var searchText = ""
+    @State private var query = ""
     @State private var selectedFilter: ClipboardItemType? = nil
-    
-    var filteredItems: [ClipboardItem] {
+    @State private var selectedID: UUID?
+    @FocusState private var searchFocused: Bool
+
+    private var filteredItems: [ClipboardItem] {
         var items = monitor.items
-        
+
         if let filter = selectedFilter {
             items = items.filter { $0.type == filter }
         }
-        
-        if !searchText.isEmpty {
-            let needle = searchText.lowercased()
+
+        if !query.isEmpty {
+            let needle = query.lowercased()
             items = items.filter { $0.searchText.contains(needle) }
         }
-        
+
         return items
     }
-    
-    
+
     var body: some View {
+        let items = filteredItems
+
         VStack(spacing: 0) {
-            headerView
-            
+            headerView(items)
+
             Divider()
-            
+
             searchFilterBar
-            
+
             Divider()
-            
-            if filteredItems.isEmpty {
+
+            if items.isEmpty {
                 emptyStateView
             } else {
-                listView
+                listView(items)
             }
         }
+        .task(id: searchText) {
+            if searchText.isEmpty {
+                query = ""
+            } else {
+                try? await Task.sleep(for: .milliseconds(150))
+                guard !Task.isCancelled else { return }
+                query = searchText
+            }
+        }
+        .onChange(of: query) { _, _ in selectedID = filteredItems.first?.id }
+        .onChange(of: selectedFilter) { _, _ in selectedID = filteredItems.first?.id }
+        .onReceive(NotificationCenter.default.publisher(for: .popoverDidShow)) { _ in
+            searchText = ""
+            query = ""
+            selectedID = monitor.items.first?.id
+            searchFocused = true
+        }
+        .onAppear {
+            selectedID = monitor.items.first?.id
+            searchFocused = true
+        }
     }
-    
-    private var headerView: some View {
+
+    // MARK: - Header
+
+    private func headerView(_ items: [ClipboardItem]) -> some View {
         HStack {
             Text(AppInfo.name)
                 .font(.headline)
-            
+
             SettingsLink {
                 Image(systemName: "gearshape")
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
             .help("Settings")
-            
+
             Spacer()
-            
-            Text(countText)
+
+            Text(countText(items))
                 .font(.caption2)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(Color.accentColor.opacity(0.2))
                 .cornerRadius(8)
-            
-            Button(action: deleteItems) {
+
+            Button(action: { deleteItems(items) }) {
                 Image(systemName: "trash")
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
-            .help(deleteTooltip)
+            .help(deleteTooltip(items))
         }
         .padding(12)
     }
-    
-    private var countText: String {
-        if selectedFilter == nil && searchText.isEmpty {
-            return "\(monitor.items.count)"
+
+    private var isFiltering: Bool { selectedFilter != nil || !query.isEmpty }
+
+    private func countText(_ items: [ClipboardItem]) -> String {
+        isFiltering ? "\(items.count) / \(monitor.items.count)" : "\(monitor.items.count)"
+    }
+
+    private func deleteTooltip(_ items: [ClipboardItem]) -> String {
+        if isFiltering {
+            let count = items.filter { !$0.pinned }.count
+            return String(localized: "Delete \(count) items")
+        }
+        return String(localized: "Clear unpinned")
+    }
+
+    private func deleteItems(_ items: [ClipboardItem]) {
+        if !isFiltering {
+            monitor.clearAll()
         } else {
-            return "\(filteredItems.count) / \(monitor.items.count)"
+            items.filter { !$0.pinned }.forEach(monitor.deleteItem)
+            searchText = ""
+            selectedFilter = nil
         }
     }
-    
-    private var deleteTooltip: String {
-        if selectedFilter == nil && searchText.isEmpty {
-            return String(localized: "Clear all")
-        } else {
-            return String(localized: "Delete \(filteredItems.count) items")
-        }
-    }
-    
+
+    // MARK: - Search and filter
+
     private var searchFilterBar: some View {
         HStack(spacing: 8) {
-            // Search field
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
                     .font(.caption)
-                
+
                 TextField("Search", text: $searchText)
                     .textFieldStyle(.plain)
                     .font(.body)
+                    .focused($searchFocused)
+                    .onKeyPress(phases: [.down, .repeat]) { handleKey($0) }
             }
             .padding(.vertical, 8)
             .padding(.horizontal, 6)
-            
-            // Filter dropdown
+
             Menu {
                 Button(action: { selectedFilter = nil }) {
-                    HStack {
-                        Image(systemName: "square.stack.3d.up")
-                        Text("All")
-                    }
+                    Label("All", systemImage: "square.stack.3d.up")
                 }
-                
+
                 Divider()
-                
+
                 Button(action: { selectedFilter = .text }) {
-                    HStack {
-                        Image(systemName: "doc.text")
-                        Text("Text")
-                    }
+                    Label("Text", systemImage: "doc.text")
                 }
-                
+
                 Button(action: { selectedFilter = .image }) {
-                    HStack {
-                        Image(systemName: "photo")
-                        Text("Image")
-                    }
+                    Label("Image", systemImage: "photo")
                 }
-                
+
                 Button(action: { selectedFilter = .url }) {
-                    HStack {
-                        Image(systemName: "link")
-                        Text("URL")
-                    }
+                    Label("URL", systemImage: "link")
                 }
             } label: {
-                HStack() {
+                HStack {
                     Text(filterLabel)
                         .font(.caption2)
-                    
+
                     Spacer()
-                    
+
                     Image(systemName: "chevron.down")
                         .font(.caption2)
                 }
@@ -173,259 +200,124 @@ struct ContentView: View {
         }
     }
 
-    private func deleteItems() {
-        if selectedFilter == nil && searchText.isEmpty {
-            monitor.clearAll()
-        } else {
-            let itemsToDelete = filteredItems
-            
-            for item in itemsToDelete {
-                monitor.deleteItem(item)
-            }
-            
-            searchText = ""
-            selectedFilter = nil
+    // MARK: - Keyboard
+
+    private func handleKey(_ press: KeyPress) -> KeyPress.Result {
+        let items = filteredItems
+        let command = press.modifiers.contains(.command)
+
+        switch press.key {
+        case .upArrow:
+            moveSelection(-1, in: items)
+            return .handled
+        case .downArrow:
+            moveSelection(1, in: items)
+            return .handled
+        case .return:
+            if let item = items.first(where: { $0.id == selectedID }) { choose(item) }
+            return .handled
+        case .escape:
+            onClose()
+            return .handled
+        case .delete where command:
+            if let item = items.first(where: { $0.id == selectedID }) { delete(item, in: items) }
+            return .handled
+        default:
+            break
         }
+
+        guard command, let ch = press.characters.lowercased().first else { return .ignored }
+
+        if ch == "p" {
+            if let id = selectedID { monitor.store.togglePin(id) }
+            return .handled
+        }
+        if let n = ch.wholeNumberValue, (1...9).contains(n), n - 1 < items.count {
+            choose(items[n - 1])
+            return .handled
+        }
+        return .ignored
     }
-    
-    private var listView: some View {
-        ScrollView {
-            LazyVStack(spacing: 8) {
-                ForEach(filteredItems) { item in
-                    ClipboardItemRow(
-                        item: item,
-                        store: monitor.store,
-                        isHovered: hoveredItemID == item.id,
-                        onCopy: { monitor.copyItem(item) },
-                        onDelete: { monitor.deleteItem(item) }
-                    )
-                    .onHover { isHovered in
-                        hoveredItemID = isHovered ? item.id : nil
+
+    private func moveSelection(_ delta: Int, in items: [ClipboardItem]) {
+        guard !items.isEmpty else { return }
+        let current = items.firstIndex { $0.id == selectedID } ?? (delta > 0 ? -1 : items.count)
+        selectedID = items[min(max(current + delta, 0), items.count - 1)].id
+    }
+
+    private func choose(_ item: ClipboardItem) {
+        monitor.copyItem(item)
+        onChosen()
+    }
+
+    private func delete(_ item: ClipboardItem, in items: [ClipboardItem]) {
+        if let index = items.firstIndex(where: { $0.id == item.id }) {
+            let next = items.indices.contains(index + 1) ? items[index + 1] : (index > 0 ? items[index - 1] : nil)
+            selectedID = next?.id
+        }
+        monitor.deleteItem(item)
+    }
+
+    // MARK: - List
+
+    private func listView(_ items: [ClipboardItem]) -> some View {
+        let pinned = items.filter { $0.pinned }
+        let others = items.filter { !$0.pinned }
+
+        return ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 8) {
+                    if !pinned.isEmpty {
+                        sectionHeader("Pinned")
+                        ForEach(pinned) { row($0, in: items) }
+                        if !others.isEmpty { sectionHeader("Recent") }
                     }
+                    ForEach(others) { row($0, in: items) }
                 }
+                .padding()
             }
-            .padding()
+            .onChange(of: selectedID) { _, id in
+                if let id { proxy.scrollTo(id) }
+            }
         }
     }
-    
+
+    private func sectionHeader(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(.caption)
+            .fontWeight(.semibold)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12)
+    }
+
+    private func row(_ item: ClipboardItem, in items: [ClipboardItem]) -> some View {
+        ClipboardItemRow(
+            item: item,
+            store: monitor.store,
+            isSelected: selectedID == item.id,
+            position: items.firstIndex { $0.id == item.id } ?? 0,
+            onCopy: { choose(item) },
+            onDelete: { delete(item, in: items) },
+            onTogglePin: { monitor.store.togglePin(item.id) }
+        )
+        .id(item.id)
+    }
+
     private var emptyStateView: some View {
         VStack(spacing: 16) {
             Image(systemName: "sparkle.text.clipboard")
                 .font(.system(size: 60))
                 .foregroundStyle(.secondary)
-            
+
             Text("No clipboard history")
                 .font(.headline)
-            
+
             Text("Copy something to get started")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-// MARK: - Clipboard Item Row
-struct ClipboardItemRow: View {
-    let item: ClipboardItem
-    let store: ClipboardStore
-    let isHovered: Bool
-    let onCopy: () -> Void
-    let onDelete: () -> Void
-    
-    // State để quản lý việc hiển thị preview window
-    @State private var showImagePreview = false
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            switch item.type {
-            case .text:
-                textContent
-                
-            case .url:
-                urlContent
-                
-            case .image:
-                imageContent
-            }
-            
-            HStack(alignment: .center) {
-                Image(systemName: typeIcon)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                
-                Text(item.timeAgo)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                
-                Spacer()
-                
-                if isHovered {
-                    if item.type == .image {
-                        Button(action: { showImagePreview = true }) {
-                            Image(systemName: "light.panel")
-                                .font(.caption)
-                        }
-                        .buttonStyle(.plain)
-                        .help("Preview image")
-                    }
-                    
-                    Button(action: onDelete) {
-                        Image(systemName: "trash")
-                            .font(.caption)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Delete")
-                }
-            }
-            
-            Divider()
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(isHovered ? Color.accentColor.opacity(0.1) : Color.clear)
-        .cornerRadius(8)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            onCopy()
-        }
-        .popover(isPresented: $showImagePreview, arrowEdge: .trailing) {
-            if let image = ThumbnailCache.shared.fullImage(for: item, store: store) {
-                ImagePreview(image: image, preview: item.previewText)
-            }
-        }
-    }
-    
-    private var typeIcon: String {
-        switch item.type {
-        case .text: return "doc.text"
-        case .url: return "link"
-        case .image: return "photo"
-        }
-    }
-    
-    private var textContent: some View {
-        Text(item.text ?? "")
-            .font(.body)
-            .lineLimit(3)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-    
-    private var urlContent: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ClickableURL(urlString: item.text ?? "")
-            
-            Text(item.previewText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-        }
-    }
-    
-    private var imageContent: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let image = ThumbnailCache.shared.thumbnail(for: item, store: store) {
-                Image(nsImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(maxWidth: .infinity, maxHeight: 150)
-                    .cornerRadius(4)
-            }
-            
-            Text(item.previewText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-}
-
-// MARK: - Image Preview
-struct ImagePreview: View {
-    let image: NSImage
-    let preview: String
-    @Environment(\.dismiss) var dismiss
-    
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("Image Preview")
-                    .font(.headline)
-                
-                Spacer()
-                
-                Button(action: { dismiss() }) {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                        .font(.title3)
-                }
-                .buttonStyle(.plain)
-                .help("Close")
-            }
-            .padding()
-            .background(Color(NSColor.controlBackgroundColor))
-            
-            Divider()
-            
-            // Ảnh preview với scroll
-            ScrollView([.horizontal, .vertical]) {
-                Image(nsImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(maxWidth: 800, maxHeight: 600)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(NSColor.textBackgroundColor))
-            
-            Text(preview)
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .padding()
-                .frame(maxWidth: .infinity)
-                .background(Color(NSColor.controlBackgroundColor))
-        }
-        .frame(minWidth: 500, minHeight: 400)
-    }
-}
-
-// MARK: - Clickable URL
-struct ClickableURL: View {
-    let urlString: String
-    @State private var isHovered: Bool = false
-    
-    var body: some View {
-        Text(urlString)
-            .font(.body)
-            .lineLimit(3)
-            .foregroundStyle(Color(NSColor.linkColor))
-            .underline(isHovered)
-            .onHover { hovering in
-                isHovered = hovering
-            }
-            .onTapGesture {
-                openURL()
-            }
-            .cursor(NSCursor.pointingHand)
-            .help("Click to open in browser")
-    }
-    
-    private func openURL() {
-        guard let url = URL(string: urlString) else {
-            return
-        }
-        
-        NSWorkspace.shared.open(url)
-    }
-}
-
-extension View {
-    func cursor(_ cursor: NSCursor) -> some View {
-        self.onHover { hovering in
-            if hovering {
-                cursor.push()
-            } else {
-                NSCursor.pop()
-            }
-        }
     }
 }
 

@@ -39,7 +39,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         popover.contentSize = NSSize(width: 350, height: 500)
         popover.behavior = .transient
-        popover.contentViewController = NSHostingController(rootView: ContentView(monitor: monitor))
+        popover.contentViewController = NSHostingController(rootView: ContentView(
+            monitor: monitor,
+            onChosen: { [weak self] in
+                guard let self else { return }
+                self.popover.performClose(nil)
+                if AppSettings.shared.pasteDirectly { PasteService.paste(into: self.previousApp) }
+            },
+            onClose: { [weak self] in self?.popover.performClose(nil) }
+        ))
         
         monitor.startMonitoring()
 
@@ -62,6 +70,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async {
                 NSApp.activate(ignoringOtherApps: true)
                 self.popover.contentViewController?.view.window?.makeKey()
+                NotificationCenter.default.post(name: .popoverDidShow, object: nil)
             }
         }
     }
