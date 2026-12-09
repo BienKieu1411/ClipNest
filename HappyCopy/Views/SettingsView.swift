@@ -11,6 +11,12 @@ import ApplicationServices
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
+    /// Fits the screen: the sections scroll instead of growing the window past the display.
+    private static var windowHeight: CGFloat {
+        let available = (NSScreen.main?.visibleFrame.height ?? 800) - 60
+        return min(680, max(420, available))
+    }
+
     @ObservedObject var monitor: ClipboardMonitor
     @StateObject private var settings = AppSettings.shared
     @ObservedObject private var hotKeys = HotKeyManager.shared
@@ -38,7 +44,8 @@ struct SettingsView: View {
             
             Divider()
             
-            VStack(alignment: .leading, spacing: 24) {
+            ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
                 settingsSection(title: "General") {
                     Toggle("Launch at Login", isOn: $settings.launchAtLogin)
                         .onChange(of: settings.launchAtLogin) { _, newValue in
@@ -50,8 +57,6 @@ struct SettingsView: View {
                 .onAppear {
                     settings.launchAtLogin = SMAppService.mainApp.status == .enabled
                 }
-
-                Divider()
 
                 settingsSection(title: "Shortcut") {
                     HStack {
@@ -116,8 +121,6 @@ struct SettingsView: View {
                     }
                 }
                 
-                Divider()
-
                 settingsSection(title: "What to record") {
                     Toggle("Text", isOn: $settings.storeText)
                     Toggle("Links", isOn: $settings.storeURLs)
@@ -148,8 +151,6 @@ struct SettingsView: View {
                         }
                     }
                 }
-
-                Divider()
 
                 settingsSection(title: "Apps") {
                     Picker("", selection: $settings.recordOnlyListedApps) {
@@ -191,8 +192,6 @@ struct SettingsView: View {
                     .fixedSize()
                 }
 
-                Divider()
-
                 settingsSection(title: "Backup") {
                     SecureField("Passphrase (optional, encrypts the file)", text: $archivePassphrase)
                         .textFieldStyle(.roundedBorder)
@@ -204,8 +203,6 @@ struct SettingsView: View {
                         Text(archiveMessage).font(.caption).foregroundStyle(.secondary)
                     }
                 }
-
-                Divider()
 
                 settingsSection(title: "Clipboard access (macOS)") {
                     Text(accessStatusText)
@@ -237,8 +234,9 @@ struct SettingsView: View {
                 }
             }
             .padding()
+            }
         }
-        .frame(width: 400)
+        .frame(width: 420, height: Self.windowHeight)
         .navigationTitle("")
         .onAppear {
             NSApp.activate(ignoringOtherApps: true)
