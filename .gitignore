@@ -23,3 +23,7 @@ Pods/
 # superpowers workspace
 .superpowers/
 build/
+
+# Local research
+reports/
+research_notes/
