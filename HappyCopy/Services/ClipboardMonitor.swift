@@ -225,6 +225,15 @@ class ClipboardMonitor: ObservableObject {
         store.bump(item.id)
     }
 
+    /// Adds the transformed text as a new history item and copies it. False if it does not apply.
+    @discardableResult
+    func applyTransform(_ transform: TextTransform, to item: ClipboardItem) -> Bool {
+        guard let text = item.text, let result = transform.apply(text) else { return false }
+        let added = store.add(CaptureFilter.isURL(result) ? .url(result) : .text(result), source: item.sourceBundleID.flatMap { id in item.sourceAppName.map { SourceApp(name: $0, bundleID: id) } })
+        copyItem(added)
+        return true
+    }
+
     func deleteItem(_ item: ClipboardItem) {
         ThumbnailCache.shared.remove(item.id)
         store.delete(item.id)

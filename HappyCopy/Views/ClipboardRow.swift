@@ -15,6 +15,7 @@ struct ClipboardItemRow: View {
     let onCopy: () -> Void
     let onDelete: () -> Void
     let onTogglePin: () -> Void
+    var onTransform: (TextTransform) -> Void = { _ in }
 
     @State private var isHovered = false
     @State private var showImagePreview = false
@@ -86,6 +87,18 @@ struct ClipboardItemRow: View {
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
         .onTapGesture { onCopy() }
+        .contextMenu {
+            Button(item.pinned ? "Unpin" : "Pin", action: onTogglePin)
+            if item.type != .image, let text = item.text {
+                Menu("Transform") {
+                    ForEach(TextTransform.allCases.filter { $0.apply(text) != nil }) { t in
+                        Button(t.title) { onTransform(t) }
+                    }
+                }
+            }
+            Divider()
+            Button("Delete", role: .destructive, action: onDelete)
+        }
         .popover(isPresented: $showImagePreview, arrowEdge: .trailing) {
             if let image = ThumbnailCache.shared.fullImage(for: item, store: store) {
                 ImagePreview(image: image, preview: item.previewText)

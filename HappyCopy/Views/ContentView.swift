@@ -353,7 +353,10 @@ struct ContentView: View {
             position: items.firstIndex { $0.id == item.id } ?? 0,
             onCopy: { choose(item) },
             onDelete: { delete(item, in: items) },
-            onTogglePin: { monitor.store.togglePin(item.id) }
+            onTogglePin: { monitor.store.togglePin(item.id) },
+            onTransform: { t in
+                if monitor.applyTransform(t, to: item) { onChosen() }
+            }
         )
         .id(item.id)
     }
