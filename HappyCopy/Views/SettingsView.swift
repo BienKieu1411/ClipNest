@@ -57,6 +57,12 @@ struct SettingsView: View {
                         HotKeyRecorder(combo: $settings.hotKey)
                     }
 
+                    HStack {
+                        Text("Paste next item of the stack")
+                        Spacer()
+                        HotKeyRecorder(combo: $settings.stackHotKey)
+                    }
+
                     if !hotKeys.isRegistered {
                         Text("Shortcut unavailable: another app may be using it. Choose a different one.")
                             .font(.caption)

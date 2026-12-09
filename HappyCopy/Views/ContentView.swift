@@ -19,6 +19,9 @@ struct ContentView: View {
     @State private var selectedFilter: ClipboardItemType? = nil
     @State private var selectedID: UUID?
     @State private var showSnippets = false
+    @State private var checked = Set<UUID>()
+    @State private var sourceFilter: String? = nil
+    @State private var separator: JoinSeparator = .newline
     @FocusState private var searchFocused: Bool
 
     private var filteredItems: [ClipboardItem] {
@@ -26,6 +29,10 @@ struct ContentView: View {
 
         if let filter = selectedFilter {
             items = items.filter { $0.type == filter }
+        }
+
+        if let source = sourceFilter {
+            items = items.filter { $0.sourceAppName == source }
         }
 
         if !query.isEmpty {
@@ -61,6 +68,7 @@ struct ContentView: View {
         }
         .onChange(of: query) { _, _ in selectedID = filteredItems.first?.id }
         .onChange(of: selectedFilter) { _, _ in selectedID = filteredItems.first?.id }
+        .onChange(of: sourceFilter) { _, _ in selectedID = filteredItems.first?.id }
         .onReceive(NotificationCenter.default.publisher(for: .popoverDidShow)) { _ in
             searchText = ""
             query = ""
@@ -102,6 +110,8 @@ struct ContentView: View {
             } else {
                 listView(items)
             }
+
+            if !checked.isEmpty { selectionBar(items) }
         }
     }
 
@@ -173,7 +183,7 @@ struct ContentView: View {
         .help(monitor.isPaused ? "Recording is paused" : "Pause recording")
     }
 
-    private var isFiltering: Bool { selectedFilter != nil || !query.isEmpty }
+    private var isFiltering: Bool { selectedFilter != nil || sourceFilter != nil || !query.isEmpty }
 
     private func countText(_ items: [ClipboardItem]) -> String {
         isFiltering ? "\(items.count) / \(monitor.items.count)" : "\(monitor.items.count)"
@@ -194,6 +204,7 @@ struct ContentView: View {
             items.filter { !$0.pinned }.forEach(monitor.deleteItem)
             searchText = ""
             selectedFilter = nil
+            sourceFilter = nil
         }
     }
 
@@ -263,9 +274,28 @@ struct ContentView: View {
             }
             .buttonStyle(.plain)
             .help("Filter by type")
+
+            Menu {
+                Button("All apps") { sourceFilter = nil }
+                Divider()
+                ForEach(sourceApps, id: \.self) { name in
+                    Button(name) { sourceFilter = name }
+                }
+            } label: {
+                Image(systemName: sourceFilter == nil ? "app" : "app.fill")
+                    .foregroundStyle(sourceFilter == nil ? Color.secondary : Color.accentColor)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Filter by app")
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 1)
+    }
+
+    private var sourceApps: [String] {
+        Array(Set(monitor.items.compactMap(\.sourceAppName))).sorted()
     }
 
     private var filterLabel: String {
@@ -305,6 +335,10 @@ struct ContentView: View {
 
         guard command, let ch = press.characters.lowercased().first else { return .ignored }
 
+        if ch == "s" {
+            if let id = selectedID { toggleCheck(id) }
+            return .handled
+        }
         if ch == "p" {
             if let id = selectedID { monitor.store.togglePin(id) }
             return .handled
@@ -320,6 +354,43 @@ struct ContentView: View {
         guard !items.isEmpty else { return }
         let current = items.firstIndex { $0.id == selectedID } ?? (delta > 0 ? -1 : items.count)
         selectedID = items[min(max(current + delta, 0), items.count - 1)].id
+    }
+
+    private func toggleCheck(_ id: UUID) {
+        if checked.contains(id) { checked.remove(id) } else { checked.insert(id) }
+    }
+
+    private func selectionBar(_ items: [ClipboardItem]) -> some View {
+        // Keep the list order, and ignore items that are no longer in history.
+        let chosen = monitor.items.filter { checked.contains($0.id) }
+        return HStack(spacing: 8) {
+            Text("\(chosen.count) selected").font(.caption)
+            Picker("", selection: $separator) {
+                Text("New line").tag(JoinSeparator.newline)
+                Text("Space").tag(JoinSeparator.space)
+                Text("Comma").tag(JoinSeparator.comma)
+                Text("None").tag(JoinSeparator.none)
+            }
+            .labelsHidden()
+            .frame(width: 90)
+            Button("Copy joined") {
+                if monitor.copyJoined(chosen, separator: separator) {
+                    checked = []
+                    onChosen()
+                }
+            }
+            Button("Start stack") {
+                monitor.startStack(chosen)
+                checked = []
+                onClose()
+            }
+            Spacer()
+            Button { checked = [] } label: { Image(systemName: "xmark.circle") }
+                .buttonStyle(.plain)
+        }
+        .controlSize(.small)
+        .padding(8)
+        .background(Color.accentColor.opacity(0.12))
     }
 
     private func choose(_ item: ClipboardItem) {
@@ -379,7 +450,9 @@ struct ContentView: View {
             onTogglePin: { monitor.store.togglePin(item.id) },
             onTransform: { t in
                 if monitor.applyTransform(t, to: item) { onChosen() }
-            }
+            },
+            isChecked: checked.contains(item.id),
+            onToggleCheck: { toggleCheck(item.id) }
         )
         .id(item.id)
     }

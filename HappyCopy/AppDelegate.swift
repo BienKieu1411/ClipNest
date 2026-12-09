@@ -59,6 +59,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         monitor.startMonitoring()
 
         // Paused recording shows a different menu-bar icon.
+        monitor.$stack
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] stack in
+                self?.statusItem?.button?.title = stack.map { " \($0.remaining)" } ?? ""
+            }
+            .store(in: &cancellables)
+
         monitor.$isPaused
             .receive(on: DispatchQueue.main)
             .sink { [weak self] paused in
@@ -67,8 +74,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
 
-        HotKeyManager.shared.onTrigger = { [weak self] in self?.togglePopover() }
-        HotKeyManager.shared.register(AppSettings.shared.hotKey)
+        HotKeyManager.shared.onTrigger[.popover] = { [weak self] in self?.togglePopover() }
+        HotKeyManager.shared.onTrigger[.pasteStack] = { [weak self] in
+            guard let self, self.monitor.copyNextFromStack() else { return }
+            if AppSettings.shared.pasteDirectly { PasteService.paste(into: nil) }
+        }
+        HotKeyManager.shared.register(AppSettings.shared.hotKey, slot: .popover)
+        HotKeyManager.shared.register(AppSettings.shared.stackHotKey, slot: .pasteStack)
         
         NSApp.setActivationPolicy(.accessory)
     }

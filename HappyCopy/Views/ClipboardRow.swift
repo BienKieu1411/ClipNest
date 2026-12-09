@@ -16,6 +16,8 @@ struct ClipboardItemRow: View {
     let onDelete: () -> Void
     let onTogglePin: () -> Void
     var onTransform: (TextTransform) -> Void = { _ in }
+    var isChecked = false
+    var onToggleCheck: () -> Void = {}
 
     @State private var isHovered = false
     @State private var showImagePreview = false
@@ -87,7 +89,19 @@ struct ClipboardItemRow: View {
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
         .onTapGesture { onCopy() }
+        .overlay(alignment: .topTrailing) {
+            if isChecked || isHovered {
+                Button(action: onToggleCheck) {
+                    Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(isChecked ? Color.accentColor : Color.secondary)
+                }
+                .buttonStyle(.plain)
+                .padding(6)
+                .help("Select (⌘S)")
+            }
+        }
         .contextMenu {
+            Button(isChecked ? "Deselect" : "Select", action: onToggleCheck)
             Button(item.pinned ? "Unpin" : "Pin", action: onTogglePin)
             if item.type != .image, let text = item.text {
                 Menu("Transform") {

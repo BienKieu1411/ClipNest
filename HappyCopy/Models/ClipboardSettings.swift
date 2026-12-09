@@ -7,6 +7,7 @@
 
 import Foundation
 import Combine
+import Carbon.HIToolbox
 
 class AppSettings: ObservableObject {
     static let shared = AppSettings()
@@ -32,6 +33,14 @@ class AppSettings: ObservableObject {
     @Published var hotKey: HotKeyCombo {
         didSet {
             if let data = try? JSONEncoder().encode(hotKey) { UserDefaults.standard.set(data, forKey: "hotKey") }
+            NotificationCenter.default.post(name: .hotKeyChanged, object: nil)
+        }
+    }
+
+    /// Pastes the next item of the Paste Stack.
+    @Published var stackHotKey: HotKeyCombo {
+        didSet {
+            if let data = try? JSONEncoder().encode(stackHotKey) { UserDefaults.standard.set(data, forKey: "stackHotKey") }
             NotificationCenter.default.post(name: .hotKeyChanged, object: nil)
         }
     }
@@ -110,6 +119,12 @@ class AppSettings: ObservableObject {
             self.hotKey = saved
         } else {
             self.hotKey = .default
+        }
+        if let data = UserDefaults.standard.data(forKey: "stackHotKey"),
+           let saved = try? JSONDecoder().decode(HotKeyCombo.self, from: data), saved.isValid {
+            self.stackHotKey = saved
+        } else {
+            self.stackHotKey = HotKeyCombo(keyCode: 9, modifiers: UInt32(controlKey | cmdKey))
         }
         self.launchAtLogin = UserDefaults.standard.bool(forKey: "launchAtLogin")
         

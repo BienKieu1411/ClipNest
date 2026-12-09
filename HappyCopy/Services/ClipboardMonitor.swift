@@ -225,6 +225,44 @@ class ClipboardMonitor: ObservableObject {
         store.bump(item.id)
     }
 
+    // MARK: - Multi-select and stack
+
+    /// Joins text/URL items (images skipped) in the given order and copies the result as one new item.
+    @discardableResult
+    func copyJoined(_ items: [ClipboardItem], separator: JoinSeparator) -> Bool {
+        let texts = items.compactMap { $0.type == .image ? nil : $0.text }
+        guard !texts.isEmpty else { return false }
+        let joined = separator.join(texts)
+        let added = store.add(CaptureFilter.isURL(joined) ? .url(joined) : .text(joined), source: nil)
+        copyItem(added)
+        return true
+    }
+
+    @Published private(set) var stack: PasteStack?
+
+    func startStack(_ items: [ClipboardItem]) {
+        let ids = items.filter { $0.type != .image }.map(\.id)
+        stack = ids.isEmpty ? nil : PasteStack(ids: ids)
+    }
+
+    func stopStack() { stack = nil }
+
+    /// Copies the next live item of the stack (without moving it in history). Returns false when finished.
+    @discardableResult
+    func copyNextFromStack() -> Bool {
+        guard var s = stack else { return false }
+        defer { stack = s.isFinished ? nil : s }
+        while let id = s.next() {
+            guard let item = store.items.first(where: { $0.id == id }), let text = item.text else { continue }   // deleted meanwhile: skip
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            pasteboard.setString(text, forType: .string)
+            lastChangeCount = pasteboard.changeCount
+            return true
+        }
+        return false
+    }
+
     /// Puts text on the pasteboard without recording it (snippets).
     func copyText(_ text: String) {
         let pasteboard = NSPasteboard.general
