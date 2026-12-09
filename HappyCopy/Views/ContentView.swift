@@ -96,7 +96,8 @@ struct ContentView: View {
                         .font(.caption)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(8)
-                        .background(Color.orange.opacity(0.2))
+                        .glassCard(cornerRadius: 10, tint: .orange)
+                        .padding(.horizontal, 8)
                 }
                 .buttonStyle(.plain)
             }
@@ -143,8 +144,7 @@ struct ContentView: View {
                 .font(.caption2)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(Color.accentColor.opacity(0.2))
-                .cornerRadius(8)
+                .glassCard(cornerRadius: 10, tint: .accentColor)
 
             Button(action: { deleteItems(items) }) {
                 Image(systemName: "trash")
@@ -235,8 +235,9 @@ struct ContentView: View {
                         }
                     }
             }
-            .padding(.vertical, 8)
-            .padding(.horizontal, 6)
+            .padding(.vertical, 6)
+            .padding(.horizontal, 10)
+            .glassCard(cornerRadius: 10)
 
             Menu {
                 Button(action: { selectedFilter = nil }) {
@@ -269,8 +270,7 @@ struct ContentView: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 6)
                 .frame(width: 84)
-                .background(Color.gray.opacity(0.15))
-                .cornerRadius(6)
+                .glassCard(cornerRadius: 8, interactive: true)
             }
             .buttonStyle(.plain)
             .help("Filter by type")
@@ -390,7 +390,8 @@ struct ContentView: View {
         }
         .controlSize(.small)
         .padding(8)
-        .background(Color.accentColor.opacity(0.12))
+        .glassCard(cornerRadius: 12, tint: .accentColor)
+        .padding(8)
     }
 
     private func choose(_ item: ClipboardItem) {

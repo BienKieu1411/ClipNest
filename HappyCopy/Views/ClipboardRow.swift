@@ -84,8 +84,7 @@ struct ClipboardItemRow: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(isSelected ? Color.accentColor.opacity(0.2) : (isHovered ? Color.accentColor.opacity(0.1) : Color.clear))
-        .cornerRadius(8)
+        .modifier(RowGlass(isSelected: isSelected, isHovered: isHovered))
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
         .onTapGesture { onCopy() }
@@ -268,5 +267,22 @@ private struct CursorModifier: ViewModifier {
 extension View {
     func cursor(_ cursor: NSCursor) -> some View {
         modifier(CursorModifier(cursor: cursor))
+    }
+}
+
+
+/// Glass only on the selected or hovered row: one glass layer per interaction, not one per row.
+private struct RowGlass: ViewModifier {
+    let isSelected: Bool
+    let isHovered: Bool
+
+    func body(content: Content) -> some View {
+        if isSelected {
+            content.glassCard(cornerRadius: 10, tint: .accentColor, interactive: true)
+        } else if isHovered {
+            content.glassCard(cornerRadius: 10, interactive: true)
+        } else {
+            content
+        }
     }
 }
