@@ -22,7 +22,15 @@ ClipNest is a personal fork of [HappyCopy](https://github.com/nhhoang4075/happyc
 - **Duplicates merge**: copying the same thing again moves it to the top.
 - **Private by default**: copies marked as concealed by password managers are never recorded, and you can ignore whole apps.
 - **Direct paste** (optional): paste the chosen item straight into the previous app. Needs Accessibility permission.
-- **Source app** shown on every item.
+- **Source app** shown on every item, with a filter by app.
+- **Recording controls**: pause for 5/30/60 minutes or until resumed, ignore just the next copy, clear the last 5/15/60 minutes, clear history on quit.
+- **Recording rules**: record everything except listed apps, or only listed apps; regex of text to never record; choose text/links/images; ignore Universal Clipboard; longest text kept.
+- **Accent-insensitive search**, including Vietnamese (`dang nhap` finds `Đăng nhập`).
+- **Text transforms** (right-click a row): trim, case, JSON format/minify, URL/Base64 encode/decode, remove tracking parameters, sort/dedupe lines.
+- **Snippets** with `{date}` `{time}` `{datetime}` `{clipboard}` `{uuid}` placeholders, stored separately from history.
+- **Multi-select** (⌘S or the check circle): copy several items joined by new line, space or comma.
+- **Paste Stack**: select items, press Start stack, then press ⌃⌘V (configurable) to paste them one by one; the menu-bar icon shows how many are left.
+- **Backup**: export/import history as a `.clipnest` file, optionally encrypted with a passphrase.
 - **Fast and light**: history is stored as a small JSON file, images live in separate files with cached thumbnails, and search never decodes images.
 - **Configurable storage**: maximum items and auto-delete period; launch at login; notifications when nearly full.
 - **English and Vietnamese**.
