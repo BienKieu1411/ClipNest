@@ -12,6 +12,7 @@ import ApplicationServices
 struct SettingsView: View {
     @ObservedObject var monitor: ClipboardMonitor
     @StateObject private var settings = AppSettings.shared
+    @ObservedObject private var hotKeys = HotKeyManager.shared
     
     var body: some View {
         VStack(spacing: 0) {
@@ -54,6 +55,12 @@ struct SettingsView: View {
                         Text("Open clipboard history")
                         Spacer()
                         HotKeyRecorder(combo: $settings.hotKey)
+                    }
+
+                    if !hotKeys.isRegistered {
+                        Text("Shortcut unavailable: another app may be using it. Choose a different one.")
+                            .font(.caption)
+                            .foregroundStyle(.red)
                     }
 
                     Toggle("Paste directly into the previous app", isOn: $settings.pasteDirectly)

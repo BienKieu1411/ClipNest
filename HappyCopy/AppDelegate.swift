@@ -12,6 +12,8 @@ import UserNotifications
 class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem?
     var popover = NSPopover()
+    /// The app that was frontmost before the popover opened (target of direct paste).
+    var previousApp: NSRunningApplication?
     lazy var monitor: ClipboardMonitor = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let store = ClipboardStore(directory: base.appendingPathComponent("ClipNest", isDirectory: true))
@@ -40,6 +42,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         popover.contentViewController = NSHostingController(rootView: ContentView(monitor: monitor))
         
         monitor.startMonitoring()
+
+        HotKeyManager.shared.onTrigger = { [weak self] in self?.togglePopover() }
+        HotKeyManager.shared.register(AppSettings.shared.hotKey)
         
         NSApp.setActivationPolicy(.accessory)
     }
@@ -50,6 +55,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if popover.isShown {
             popover.performClose(nil)
         } else {
+            let front = NSWorkspace.shared.frontmostApplication
+            previousApp = front?.bundleIdentifier == Bundle.main.bundleIdentifier ? nil : front
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             
             DispatchQueue.main.async {
