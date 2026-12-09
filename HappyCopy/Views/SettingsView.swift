@@ -7,6 +7,7 @@
 
 import SwiftUI
 import ServiceManagement
+import ApplicationServices
 
 struct SettingsView: View {
     @ObservedObject var monitor: ClipboardMonitor
@@ -42,12 +43,37 @@ struct SettingsView: View {
                     
                     Toggle("Show Notifications", isOn: $settings.showNotifications)
                 }
+                .onAppear {
+                    settings.launchAtLogin = SMAppService.mainApp.status == .enabled
+                }
+
+                Divider()
+
+                settingsSection(title: "Shortcut") {
+                    HStack {
+                        Text("Open clipboard history")
+                        Spacer()
+                        HotKeyRecorder(combo: $settings.hotKey)
+                    }
+
+                    Toggle("Paste directly into the previous app", isOn: $settings.pasteDirectly)
+                        .onChange(of: settings.pasteDirectly) { _, enabled in
+                            if enabled { requestAccessibility() }
+                        }
+
+                    Text("Direct paste needs Accessibility permission. Without it, the item is only copied.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    Button("Open Accessibility settings") { openAccessibilitySettings() }
+                        .buttonStyle(.link)
+                }
                 
                 Divider()
                 
                 settingsSection(title: "Storage") {
                     HStack {
-                        Text("Maximun Items")
+                        Text("Maximum Items")
                         Picker("", selection: $settings.maxItems) {
                             Text("50").tag(50)
                             Text("100").tag(100)
@@ -71,7 +97,40 @@ struct SettingsView: View {
                 }
                 
                 Divider()
-                
+
+                settingsSection(title: "Ignored apps") {
+                    if settings.ignoredApps.isEmpty {
+                        Text("Copies from these apps are never recorded.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    ForEach(settings.ignoredApps, id: \.self) { bundleID in
+                        HStack {
+                            Text(appName(for: bundleID))
+                            Spacer()
+                            Button {
+                                settings.ignoredApps.removeAll { $0 == bundleID }
+                            } label: {
+                                Image(systemName: "minus.circle")
+                            }
+                            .buttonStyle(.plain)
+                            .help("Remove")
+                        }
+                    }
+
+                    Menu("Add running app…") {
+                        ForEach(addableApps, id: \.bundleIdentifier) { app in
+                            Button(app.localizedName ?? app.bundleIdentifier ?? "") {
+                                if let id = app.bundleIdentifier { settings.ignoredApps.append(id) }
+                            }
+                        }
+                    }
+                    .fixedSize()
+                }
+
+                Divider()
+
                 VStack(alignment: .leading, spacing: 16) {
                     Button (action: quitApp) {
                         HStack {
@@ -114,11 +173,39 @@ struct SettingsView: View {
         }
     }
     
+    private var addableApps: [NSRunningApplication] {
+        NSWorkspace.shared.runningApplications.filter {
+            $0.activationPolicy == .regular
+                && $0.bundleIdentifier != nil
+                && $0.bundleIdentifier != Bundle.main.bundleIdentifier
+                && !settings.ignoredApps.contains($0.bundleIdentifier!)
+        }
+    }
+
+    private func appName(for bundleID: String) -> String {
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+            return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+        }
+        return bundleID
+    }
+
+    private func requestAccessibility() {
+        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+    }
+
+    private func openAccessibilitySettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
     private func quitApp() {
         NSApplication.shared.terminate(nil)
     }
     
     private func setLaunchAtLogin(enabled: Bool) {
+        if (SMAppService.mainApp.status == .enabled) == enabled { return }
         if #available(macOS 13.0, *) {
             do {
                 if enabled {
