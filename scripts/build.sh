@@ -31,8 +31,8 @@ swiftc -O "${SDK_ARGS[@]}" -swift-version 5 -default-isolation MainActor \
   "${SOURCES[@]}" -o "$APP/Contents/MacOS/$APP_NAME"
 
 ICON_KEY=""
-if [ -f "$ROOT/HappyCopy/Assets.xcassets/AppIcon.icns" ]; then
-  cp "$ROOT/HappyCopy/Assets.xcassets/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+if [ -f "$ROOT/Images/AppIcon.icns" ]; then
+  cp "$ROOT/Images/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
   ICON_KEY="<key>CFBundleIconFile</key><string>AppIcon</string>"
 fi
 
