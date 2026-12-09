@@ -278,9 +278,9 @@ private struct RowGlass: ViewModifier {
 
     func body(content: Content) -> some View {
         if isSelected {
-            content.glassCard(cornerRadius: 10, tint: .accentColor, interactive: true)
+            content.glassCard(cornerRadius: 16, tint: .accentColor, interactive: true)
         } else if isHovered {
-            content.glassCard(cornerRadius: 10, interactive: true)
+            content.glassCard(cornerRadius: 16)
         } else {
             content
         }

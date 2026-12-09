@@ -121,41 +121,43 @@ struct ContentView: View {
     // MARK: - Header
 
     private func headerView(_ items: [ClipboardItem]) -> some View {
-        HStack {
-            Text(AppInfo.name)
-                .font(.headline)
+        GlassGroup(spacing: 10) {
+            HStack(spacing: 8) {
+                Text(AppInfo.name)
+                    .font(.headline)
+                    .padding(.trailing, 4)
 
-            SettingsLink {
-                Image(systemName: "gearshape")
-                    .foregroundStyle(.secondary)
+                SettingsLink {
+                    Image(systemName: "gearshape").foregroundStyle(.secondary).glassCircle()
+                }
+                .buttonStyle(.plain)
+                .help("Settings")
+
+                pauseMenu
+
+                Button { showSnippets = true } label: {
+                    Image(systemName: "text.badge.plus").foregroundStyle(.secondary).glassCircle()
+                }
+                .buttonStyle(.plain)
+                .help("Snippets")
+
+                Spacer()
+
+                Text(countText(items))
+                    .font(.caption.monospacedDigit())
+                    .padding(.horizontal, 10)
+                    .frame(height: 24)
+                    .glassCard(cornerRadius: 12)
+
+                Button(action: { deleteItems(items) }) {
+                    Image(systemName: "trash").foregroundStyle(.secondary).glassCircle()
+                }
+                .buttonStyle(.plain)
+                .help(deleteTooltip(items))
             }
-            .buttonStyle(.plain)
-            .help("Settings")
-
-            pauseMenu
-
-            Button { showSnippets = true } label: {
-                Image(systemName: "text.badge.plus").foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
-            .help("Snippets")
-
-            Spacer()
-
-            Text(countText(items))
-                .font(.caption2)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .glassCard(cornerRadius: 10, tint: .accentColor)
-
-            Button(action: { deleteItems(items) }) {
-                Image(systemName: "trash")
-                    .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
-            .help(deleteTooltip(items))
         }
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
     }
 
     private var pauseMenu: some View {
@@ -176,8 +178,9 @@ struct ContentView: View {
             Button("Clear the last 15 minutes") { monitor.clearLast(minutes: 15) }
             Button("Clear the last hour") { monitor.clearLast(minutes: 60) }
         } label: {
-            Image(systemName: monitor.isPaused ? "pause.circle.fill" : (monitor.ignoreNextArmed ? "eye.slash" : "pause.circle"))
+            Image(systemName: monitor.isPaused ? "pause.fill" : (monitor.ignoreNextArmed ? "eye.slash" : "pause"))
                 .foregroundStyle(monitor.isPaused || monitor.ignoreNextArmed ? Color.orange : Color.secondary)
+                .glassCircle()
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
@@ -239,7 +242,7 @@ struct ContentView: View {
             }
             .padding(.vertical, 6)
             .padding(.horizontal, 10)
-            .glassCard(cornerRadius: 10)
+            .glassCard(cornerRadius: 16)
 
             Menu {
                 Button(action: { selectedFilter = nil }) {
@@ -269,10 +272,9 @@ struct ContentView: View {
                     Image(systemName: "chevron.down")
                         .font(.caption2)
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .frame(width: 84)
-                .glassCard(cornerRadius: 8, interactive: true)
+                .padding(.horizontal, 10)
+                .frame(width: 92, height: 30)
+                .glassCard(cornerRadius: 15, interactive: true)
             }
             .buttonStyle(.plain)
             .help("Filter by type")
@@ -284,8 +286,9 @@ struct ContentView: View {
                     Button(name) { sourceFilter = name }
                 }
             } label: {
-                Image(systemName: sourceFilter == nil ? "app" : "app.fill")
+                Image(systemName: sourceFilter == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
                     .foregroundStyle(sourceFilter == nil ? Color.secondary : Color.accentColor)
+                    .glassCircle(size: 30)
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -365,35 +368,47 @@ struct ContentView: View {
     private func selectionBar(_ items: [ClipboardItem]) -> some View {
         // Keep the list order, and ignore items that are no longer in history.
         let chosen = monitor.items.filter { checked.contains($0.id) }
-        return GlassGroup(spacing: 8) { HStack(spacing: 8) {
-            Text("\(chosen.count) selected").font(.caption)
-            Picker("", selection: $separator) {
-                Text("New line").tag(JoinSeparator.newline)
-                Text("Space").tag(JoinSeparator.space)
-                Text("Comma").tag(JoinSeparator.comma)
-                Text("None").tag(JoinSeparator.none)
-            }
-            .labelsHidden()
-            .frame(width: 90)
-            Button("Copy joined") {
-                if monitor.copyJoined(chosen, separator: separator) {
-                    checked = []
-                    onChosen()
+        return VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Text("\(chosen.count) selected").font(.callout.weight(.medium))
+                Spacer()
+                Picker("", selection: $separator) {
+                    Text("New line").tag(JoinSeparator.newline)
+                    Text("Space").tag(JoinSeparator.space)
+                    Text("Comma").tag(JoinSeparator.comma)
+                    Text("None").tag(JoinSeparator.none)
                 }
-            }
-            Button("Start stack") {
-                monitor.startStack(chosen)
-                checked = []
-                onClose()
-            }
-            Spacer()
-            Button { checked = [] } label: { Image(systemName: "xmark.circle") }
+                .labelsHidden()
+                .fixedSize()
+                Button { checked = [] } label: {
+                    Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(.secondary).glassCircle(size: 24)
+                }
                 .buttonStyle(.plain)
-        } }
-        .controlSize(.small)
-        .padding(8)
-        .glassCard(cornerRadius: 12, tint: .accentColor)
-        .padding(8)
+            }
+            GlassGroup(spacing: 8) {
+                HStack(spacing: 8) {
+                    Button {
+                        if monitor.copyJoined(chosen, separator: separator) {
+                            checked = []
+                            onChosen()
+                        }
+                    } label: {
+                        Label("Copy joined", systemImage: "doc.on.doc").frame(maxWidth: .infinity)
+                    }
+                    Button {
+                        monitor.startStack(chosen)
+                        checked = []
+                        onClose()
+                    } label: {
+                        Label("Start stack", systemImage: "square.stack.3d.down.right").frame(maxWidth: .infinity)
+                    }
+                }
+                .buttonStyle(GlassActionStyle())
+            }
+        }
+        .padding(12)
+        .glassCard(cornerRadius: 20)
+        .padding(10)
     }
 
     private func choose(_ item: ClipboardItem) {

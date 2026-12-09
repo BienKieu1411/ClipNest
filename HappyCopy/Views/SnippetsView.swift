@@ -74,7 +74,7 @@ struct SnippetsView: View {
                 .buttonStyle(.plain)
         }
         .padding(10)
-        .glassCard(cornerRadius: 10, interactive: true)
+        .glassCard(cornerRadius: 16, interactive: true)
         .contentShape(Rectangle())
         .onTapGesture {
             let clip = NSPasteboard.general.string(forType: .string)
