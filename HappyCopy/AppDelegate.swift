@@ -92,7 +92,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupPanel() {
         let host = NSHostingView(rootView: AnyView(EmptyView()))
         host.sizingOptions = []
-        let chrome = PanelChrome.make(content: host, cornerRadius: 28)
+        let chrome = PanelChrome.make(content: host, cornerRadius: 22)
         chrome.backdrop.alphaValue = AppSettings.shared.panelOpacity
 
         let panel = ClipPanel()
@@ -137,7 +137,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         previousApp = front?.bundleIdentifier == Bundle.main.bundleIdentifier ? nil : front
 
         host.rootView = makeContent()
-        panel.centerOnActiveScreen()
+        panel.place(below: statusItem?.button?.window?.frame)
         panel.alphaValue = 0
         panel.makeKeyAndOrderFront(nil)
         NSAnimationContext.runAnimationGroup { ctx in

@@ -12,7 +12,7 @@ struct HappyCopyApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     
     var body: some Scene {
-        // Settings open in their own centred window (see AppDelegate.openSettings).
+        // History opens below the menu-bar icon; Settings open in their own centred window.
         Settings { EmptyView() }
     }
 }

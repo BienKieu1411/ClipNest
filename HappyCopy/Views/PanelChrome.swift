@@ -1,6 +1,6 @@
 //
 //  PanelChrome.swift
-//  The floating, centred history panel and the glass backdrop shared with the Settings window.
+//  The floating history panel (anchored under the menu-bar icon) and the glass backdrop shared with the Settings window.
 //
 
 import AppKit
@@ -11,7 +11,7 @@ final class ClipPanel: NSPanel {
     var onResign: (() -> Void)?
 
     init() {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: 420, height: 580),
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 360, height: 520),
                    styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
                    backing: .buffered, defer: true)
         isFloatingPanel = true
@@ -37,14 +37,17 @@ final class ClipPanel: NSPanel {
 
     override func cancelOperation(_ sender: Any?) { onResign?() }
 
-    /// Centres the panel on the screen that holds the mouse, slightly above the middle.
-    func centerOnActiveScreen() {
-        let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+    /// Places the panel just below `anchor` (the menu-bar icon, in screen coordinates), kept on screen.
+    /// Without an anchor it falls back to the top-right of the screen holding the mouse.
+    func place(below anchor: NSRect?) {
+        let probe = anchor.map { NSPoint(x: $0.midX, y: $0.midY) } ?? NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(probe, $0.frame, false) } ?? NSScreen.main
         guard let area = screen?.visibleFrame else { return }
-        let x = area.midX - frame.width / 2
-        let y = area.minY + area.height * 0.56 - frame.height / 2
-        setFrameOrigin(NSPoint(x: x.rounded(), y: max(area.minY + 8, y).rounded()))
+        let midX = anchor?.midX ?? (area.maxX - frame.width / 2 - 12)
+        var x = midX - frame.width / 2
+        x = min(max(x, area.minX + 8), area.maxX - frame.width - 8)
+        let y = area.maxY - frame.height - 6
+        setFrameOrigin(NSPoint(x: x.rounded(), y: y.rounded()))
     }
 }
 
