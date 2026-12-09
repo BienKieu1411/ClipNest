@@ -10,6 +10,7 @@ import SwiftUI
 struct ContentView: View {
     @ObservedObject var monitor: ClipboardMonitor
     /// Called after an item was copied (the host closes the popover and may paste).
+    var snippets: SnippetStore
     var onChosen: () -> Void = {}
     var onClose: () -> Void = {}
 
@@ -17,6 +18,7 @@ struct ContentView: View {
     @State private var query = ""
     @State private var selectedFilter: ClipboardItemType? = nil
     @State private var selectedID: UUID?
+    @State private var showSnippets = false
     @FocusState private var searchFocused: Bool
 
     private var filteredItems: [ClipboardItem] {
@@ -37,6 +39,42 @@ struct ContentView: View {
     var body: some View {
         let items = filteredItems
 
+        Group {
+            if showSnippets {
+                SnippetsView(store: snippets, onUse: { text in
+                    monitor.copyText(text)
+                    showSnippets = false
+                    onChosen()
+                }, onBack: { showSnippets = false })
+            } else {
+                historyBody(items)
+            }
+        }
+        .task(id: searchText) {
+            if searchText.isEmpty {
+                query = ""
+            } else {
+                try? await Task.sleep(for: .milliseconds(150))
+                guard !Task.isCancelled else { return }
+                query = searchText
+            }
+        }
+        .onChange(of: query) { _, _ in selectedID = filteredItems.first?.id }
+        .onChange(of: selectedFilter) { _, _ in selectedID = filteredItems.first?.id }
+        .onReceive(NotificationCenter.default.publisher(for: .popoverDidShow)) { _ in
+            searchText = ""
+            query = ""
+            showSnippets = false
+            selectedID = monitor.items.first?.id
+            searchFocused = true
+        }
+        .onAppear {
+            selectedID = monitor.items.first?.id
+            searchFocused = true
+        }
+    }
+
+    private func historyBody(_ items: [ClipboardItem]) -> some View {
         VStack(spacing: 0) {
             headerView(items)
 
@@ -65,27 +103,6 @@ struct ContentView: View {
                 listView(items)
             }
         }
-        .task(id: searchText) {
-            if searchText.isEmpty {
-                query = ""
-            } else {
-                try? await Task.sleep(for: .milliseconds(150))
-                guard !Task.isCancelled else { return }
-                query = searchText
-            }
-        }
-        .onChange(of: query) { _, _ in selectedID = filteredItems.first?.id }
-        .onChange(of: selectedFilter) { _, _ in selectedID = filteredItems.first?.id }
-        .onReceive(NotificationCenter.default.publisher(for: .popoverDidShow)) { _ in
-            searchText = ""
-            query = ""
-            selectedID = monitor.items.first?.id
-            searchFocused = true
-        }
-        .onAppear {
-            selectedID = monitor.items.first?.id
-            searchFocused = true
-        }
     }
 
     // MARK: - Header
@@ -103,6 +120,12 @@ struct ContentView: View {
             .help("Settings")
 
             pauseMenu
+
+            Button { showSnippets = true } label: {
+                Image(systemName: "text.badge.plus").foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("Snippets")
 
             Spacer()
 
@@ -381,7 +404,8 @@ struct ContentView: View {
 // MARK: - Preview
 struct ContentView_Previews: PreviewProvider {
     static var previews: some View {
-        ContentView(monitor: ClipboardMonitor(store: ClipboardStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent("clipnest-preview"))))
+        ContentView(monitor: ClipboardMonitor(store: ClipboardStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent("clipnest-preview"))),
+                    snippets: SnippetStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent("clipnest-preview")))
             .frame(width: 350, height: 500)
     }
 }

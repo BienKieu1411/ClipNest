@@ -16,6 +16,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var popover = NSPopover()
     /// The app that was frontmost before the popover opened (target of direct paste).
     var previousApp: NSRunningApplication?
+    lazy var snippetStore: SnippetStore = {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return SnippetStore(directory: base.appendingPathComponent("ClipNest", isDirectory: true))
+    }()
     lazy var monitor: ClipboardMonitor = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let store = ClipboardStore(directory: base.appendingPathComponent("ClipNest", isDirectory: true))
@@ -43,6 +47,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         popover.behavior = .transient
         popover.contentViewController = NSHostingController(rootView: ContentView(
             monitor: monitor,
+            snippets: snippetStore,
             onChosen: { [weak self] in
                 guard let self else { return }
                 self.popover.performClose(nil)
@@ -71,6 +76,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         if AppSettings.shared.clearOnQuit { monitor.store.clearUnpinned() }
         monitor.store.flush()
+        snippetStore.flush()
     }
 
     @objc func togglePopover() {

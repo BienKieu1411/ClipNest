@@ -225,6 +225,14 @@ class ClipboardMonitor: ObservableObject {
         store.bump(item.id)
     }
 
+    /// Puts text on the pasteboard without recording it (snippets).
+    func copyText(_ text: String) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+        lastChangeCount = pasteboard.changeCount
+    }
+
     /// Adds the transformed text as a new history item and copies it. False if it does not apply.
     @discardableResult
     func applyTransform(_ transform: TextTransform, to item: ClipboardItem) -> Bool {
