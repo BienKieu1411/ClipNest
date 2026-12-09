@@ -257,6 +257,9 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 content()
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassCard(cornerRadius: 12)
         }
     }
     

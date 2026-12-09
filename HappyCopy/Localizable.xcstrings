@@ -1424,6 +1424,16 @@
           }
         }
       }
+    },
+    "Delete 1 item": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa 1 mục"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

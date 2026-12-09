@@ -72,6 +72,8 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .popoverDidShow)) { _ in
             searchText = ""
             query = ""
+            selectedFilter = nil
+            sourceFilter = nil
             showSnippets = false
             selectedID = monitor.items.first?.id
             searchFocused = true
@@ -192,7 +194,7 @@ struct ContentView: View {
     private func deleteTooltip(_ items: [ClipboardItem]) -> String {
         if isFiltering {
             let count = items.filter { !$0.pinned }.count
-            return String(localized: "Delete \(count) items")
+            return count == 1 ? String(localized: "Delete 1 item") : String(localized: "Delete \(count) items")
         }
         return String(localized: "Clear unpinned")
     }
@@ -363,7 +365,7 @@ struct ContentView: View {
     private func selectionBar(_ items: [ClipboardItem]) -> some View {
         // Keep the list order, and ignore items that are no longer in history.
         let chosen = monitor.items.filter { checked.contains($0.id) }
-        return HStack(spacing: 8) {
+        return GlassGroup(spacing: 8) { HStack(spacing: 8) {
             Text("\(chosen.count) selected").font(.caption)
             Picker("", selection: $separator) {
                 Text("New line").tag(JoinSeparator.newline)
@@ -387,7 +389,7 @@ struct ContentView: View {
             Spacer()
             Button { checked = [] } label: { Image(systemName: "xmark.circle") }
                 .buttonStyle(.plain)
-        }
+        } }
         .controlSize(.small)
         .padding(8)
         .glassCard(cornerRadius: 12, tint: .accentColor)

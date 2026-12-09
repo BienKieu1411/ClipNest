@@ -176,3 +176,14 @@ func runClipboardStoreTests() {
         expect(texts(r) == ["debounced"], "debounced save persisted")
     }
 }
+
+func runCorruptBackupTests() {
+    let dir = makeTempDir()
+    let fm = FileManager.default
+    try? Data("broken-1".utf8).write(to: dir.appendingPathComponent("items.json"))
+    _ = ClipboardStore(directory: dir, saveDelay: 0)
+    try? Data("broken-2".utf8).write(to: dir.appendingPathComponent("items.json"))
+    _ = ClipboardStore(directory: dir, saveDelay: 0)
+    let bads = ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasPrefix("items.json.bad") }
+    expect(bads.count == 2, "a second corrupt file does not overwrite the first backup (got \(bads))")
+}

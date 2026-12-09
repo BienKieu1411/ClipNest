@@ -84,6 +84,16 @@ def render():
     hl = hl.filter(ImageFilter.GaussianBlur(px(60)))
     hl.putalpha(ImageChops.multiply(hl.getchannel("A"), bg.getchannel("A")))
     bg.alpha_composite(hl)
+    # glass rim: bright at the top edge, fading downward
+    mask = bg.getchannel("A")
+    inner = mask.filter(ImageFilter.MinFilter(px(7) | 1))
+    rim = ImageChops.subtract(mask, inner)
+    fade = Image.linear_gradient("L").resize((tile, tile))          # black top -> white bottom
+    fade = ImageChops.invert(fade).point(lambda v: int(v * 0.85))
+    rim_a = ImageChops.multiply(rim, fade)
+    rim_layer = Image.new("RGBA", (tile, tile), (255, 255, 255, 0))
+    rim_layer.putalpha(rim_a)
+    bg.alpha_composite(rim_layer)
     canvas.alpha_composite(bg, ((S - tile) // 2, (S - tile) // 2))
 
     cx, cy = S / 2, S / 2 + px(14)

@@ -195,8 +195,11 @@ final class ClipboardStore: ObservableObject {
             items = try JSONDecoder().decode([ClipboardItem].self, from: data)
             return true
         } catch {
-            let bad = directory.appendingPathComponent("items.json.bad")
-            try? FileManager.default.removeItem(at: bad)
+            // Never overwrite an earlier backup of a corrupt file.
+            var bad = directory.appendingPathComponent("items.json.bad")
+            if FileManager.default.fileExists(atPath: bad.path) {
+                bad = directory.appendingPathComponent("items.json.bad-\(Int(Date().timeIntervalSince1970))")
+            }
             try? FileManager.default.moveItem(at: itemsURL, to: bad)
             items = []
             return false

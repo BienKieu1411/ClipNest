@@ -207,6 +207,8 @@ class ClipboardMonitor: ObservableObject {
     // MARK: - Actions
 
     func copyItem(_ item: ClipboardItem) {
+        // A missing image file must not wipe what is currently on the clipboard.
+        if item.type == .image, store.imageData(for: item).flatMap({ NSImage(data: $0) }) == nil { return }
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
 

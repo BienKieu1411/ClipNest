@@ -74,8 +74,7 @@ struct SnippetsView: View {
                 .buttonStyle(.plain)
         }
         .padding(10)
-        .background(Color.gray.opacity(0.1))
-        .cornerRadius(8)
+        .glassCard(cornerRadius: 10, interactive: true)
         .contentShape(Rectangle())
         .onTapGesture {
             let clip = NSPasteboard.general.string(forType: .string)
@@ -89,8 +88,10 @@ struct SnippetsView: View {
                 .textFieldStyle(.roundedBorder)
             TextEditor(text: Binding(get: { editing?.body ?? "" }, set: { editing?.body = $0 }))
                 .font(.body)
+                .scrollContentBackground(.hidden)
+                .padding(6)
                 .frame(minHeight: 120)
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.gray.opacity(0.3)))
+                .glassCard(cornerRadius: 10)
             Text("Placeholders: {date} {time} {datetime} {clipboard} {uuid}")
                 .font(.caption2).foregroundStyle(.secondary)
             HStack {
