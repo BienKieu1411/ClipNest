@@ -1534,16 +1534,6 @@
           }
         }
       }
-    },
-    "Based on HappyCopy by Nguyen Huy Hoang.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dựa trên HappyCopy của Nguyen Huy Hoang."
-          }
-        }
-      }
     }
   },
   "version": "1.1"

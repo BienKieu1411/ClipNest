@@ -322,7 +322,7 @@ struct SettingsView: View {
                         Text("Version: \(AppInfo.fullVersion)").foregroundStyle(.secondary)
                     }
                 }
-                Text("Based on HappyCopy by Nguyen Huy Hoang.")
+                Text(verbatim: "by BienKieu")
                     .font(.caption).foregroundStyle(.secondary)
                 Link("github.com/BienKieu1411/ClipNest", destination: URL(string: "https://github.com/BienKieu1411/ClipNest")!)
                     .font(.caption)
