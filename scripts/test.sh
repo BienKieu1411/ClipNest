@@ -11,6 +11,6 @@ LOGIC=()
 for f in Services/CaptureFilter.swift Services/ClipboardStore.swift Models/ClipboardItem.swift Models/HotKeyCombo.swift; do
   [ -f "$ROOT/HappyCopy/$f" ] && LOGIC+=("$ROOT/HappyCopy/$f")
 done
-swiftc -swift-version 5 -default-isolation MainActor "${SDK_ARGS[@]}" -target arm64-apple-macos14.6 \
+swiftc -swift-version 5 -default-isolation MainActor -enable-upcoming-feature MemberImportVisibility "${SDK_ARGS[@]}" -target arm64-apple-macos14.6 \
   "${LOGIC[@]}" "$ROOT"/Tests/*.swift -o "$OUT/runner"
 "$OUT/runner"

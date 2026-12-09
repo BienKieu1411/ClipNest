@@ -146,6 +146,18 @@ struct ContentView: View {
                     .font(.body)
                     .focused($searchFocused)
                     .onKeyPress(phases: [.down, .repeat]) { handleKey($0) }
+                    // Fallbacks in case the text field consumes these keys before onKeyPress sees them.
+                    .onSubmit {
+                        if let item = filteredItems.first(where: { $0.id == selectedID }) { choose(item) }
+                    }
+                    .onExitCommand { onClose() }
+                    .onMoveCommand { direction in
+                        switch direction {
+                        case .up: moveSelection(-1, in: filteredItems)
+                        case .down: moveSelection(1, in: filteredItems)
+                        default: break
+                        }
+                    }
             }
             .padding(.vertical, 8)
             .padding(.horizontal, 6)

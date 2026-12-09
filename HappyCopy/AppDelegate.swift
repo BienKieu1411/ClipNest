@@ -57,6 +57,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
     }
     
+    func applicationWillTerminate(_ notification: Notification) {
+        monitor.store.flush()
+    }
+
     @objc func togglePopover() {
         guard let button = statusItem?.button else { return }
         

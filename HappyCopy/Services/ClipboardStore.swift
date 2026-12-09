@@ -5,11 +5,14 @@
 //
 
 import Foundation
+import Combine
 import ImageIO
 import UniformTypeIdentifiers
 
 final class ClipboardStore: ObservableObject {
     @Published private(set) var items: [ClipboardItem] = []
+    /// Applied on every add and unpin, counting unpinned items only.
+    var maxItems = Int.max
 
     private let directory: URL
     private let imagesDir: URL
@@ -30,7 +33,7 @@ final class ClipboardStore: ObservableObject {
         for dir in [directory, imagesDir, thumbsDir] {
             try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         }
-        load()
+        if load() { removeOrphanFiles() }
     }
 
     // MARK: - Mutations
@@ -49,11 +52,13 @@ final class ClipboardStore: ObservableObject {
             }
             discardFiles(of: built)
             insertAtTop(existing)
+            enforceLimits(maxItems: maxItems, autoDeleteDays: 0)
             scheduleSave()
             return existing
         }
 
         insertAtTop(built)
+        enforceLimits(maxItems: maxItems, autoDeleteDays: 0)
         scheduleSave()
         return built
     }
@@ -72,6 +77,7 @@ final class ClipboardStore: ObservableObject {
         items[index].pinned.toggle()
         // Stable partition: pinned first, relative order otherwise unchanged.
         items = items.filter { $0.pinned } + items.filter { !$0.pinned }
+        enforceLimits(maxItems: maxItems, autoDeleteDays: 0)
         scheduleSave()
     }
 
@@ -139,23 +145,39 @@ final class ClipboardStore: ObservableObject {
         if saveDelay <= 0 { flush(); return }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            let data = try? JSONEncoder().encode(self.items)
+            // Encode on the IO queue too: with large text items it is the slow part.
+            let snapshot = self.items
             let url = self.itemsURL
-            self.ioQueue.async { Self.write(data, to: url) }
+            self.ioQueue.async { Self.write(try? JSONEncoder().encode(snapshot), to: url) }
         }
         pendingSave = work
         DispatchQueue.main.asyncAfter(deadline: .now() + saveDelay, execute: work)
     }
 
-    private func load() {
-        guard let data = try? Data(contentsOf: itemsURL) else { return }
+    /// Returns false when items.json existed but could not be read (it is then kept as items.json.bad).
+    private func load() -> Bool {
+        guard let data = try? Data(contentsOf: itemsURL) else { return true }
         do {
             items = try JSONDecoder().decode([ClipboardItem].self, from: data)
+            return true
         } catch {
             let bad = directory.appendingPathComponent("items.json.bad")
             try? FileManager.default.removeItem(at: bad)
             try? FileManager.default.moveItem(at: itemsURL, to: bad)
             items = []
+            return false
+        }
+    }
+
+    /// Files nothing points to (a crash or quit before the debounced save leaves them behind).
+    private func removeOrphanFiles() {
+        let fm = FileManager.default
+        let images = Set(items.compactMap(\.imageFile))
+        let thumbs = Set(items.compactMap(\.thumbFile))
+        for (dir, keep) in [(imagesDir, images), (thumbsDir, thumbs)] {
+            for name in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where !keep.contains(name) {
+                try? fm.removeItem(at: dir.appendingPathComponent(name))
+            }
         }
     }
 

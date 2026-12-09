@@ -25,7 +25,7 @@ if [ -z "$SDK" ]; then
 fi
 SDK_ARGS=(); [ -n "$SDK" ] && SDK_ARGS=(-sdk "$SDK")
 
-swiftc -O "${SDK_ARGS[@]}" -swift-version 5 -default-isolation MainActor \
+swiftc -O "${SDK_ARGS[@]}" -swift-version 5 -enable-upcoming-feature MemberImportVisibility -default-isolation MainActor \
   -target arm64-apple-macos14.6 \
   -module-name "$APP_NAME" \
   "${SOURCES[@]}" -o "$APP/Contents/MacOS/$APP_NAME"

@@ -102,7 +102,7 @@ struct ClipboardItemRow: View {
     }
 
     private var textContent: some View {
-        Text(item.text ?? "")
+        Text(item.previewText)
             .font(.body)
             .lineLimit(3)
             .frame(maxWidth: .infinity, alignment: .leading)

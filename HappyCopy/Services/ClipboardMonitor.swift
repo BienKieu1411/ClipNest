@@ -44,6 +44,7 @@ class ClipboardMonitor: ObservableObject {
 
     private func enforceLimits() {
         let settings = AppSettings.shared
+        store.maxItems = settings.maxItems
         store.enforceLimits(maxItems: settings.maxItems, autoDeleteDays: settings.autoDeleteAfterDays)
     }
 

@@ -124,4 +124,55 @@ func runClipboardStoreTests() {
         s.bump(UUID())
         expect(s.items.count == 3, "bump of unknown id is a no-op")
     }
+
+    // review #2: maxItems is enforced on every add and on unpin
+    do {
+        let s = ClipboardStore(directory: makeTempDir(), saveDelay: 0)
+        s.maxItems = 2
+        for t in ["a", "b", "c"] { s.add(.text(t), source: nil) }
+        expect(texts(s) == ["c", "b"], "add trims to maxItems immediately (got \(texts(s)))")
+        s.togglePin(s.items[0].id)                       // c pinned
+        s.add(.text("d"), source: nil)
+        s.add(.text("e"), source: nil)
+        expect(texts(s) == ["c", "e", "d"], "pinned c does not count toward maxItems (got \(texts(s)))")
+
+        let u = ClipboardStore(directory: makeTempDir(), saveDelay: 0)
+        u.maxItems = 1
+        let x = u.add(.text("x"), source: nil)
+        u.togglePin(x.id)
+        let y = u.add(.text("y"), source: nil)
+        u.togglePin(y.id)
+        u.add(.text("z"), source: nil)                   // y x pinned, z unpinned
+        u.togglePin(x.id)                                // x unpinned again: unpinned = x, z -> trimmed to 1
+        expect(u.items.filter { !$0.pinned }.count == 1, "unpin re-applies maxItems")
+    }
+    // review #3: files nothing points to are removed at launch, but never when items.json was corrupt
+    do {
+        let dir = makeTempDir()
+        let s = ClipboardStore(directory: dir, saveDelay: 0)
+        let it = s.add(.image(makePNG(width: 30, height: 30), format: nil, compressed: false, width: 30, height: 30), source: nil)
+        s.flush()
+        let strayImg = dir.appendingPathComponent("images/stray.png")
+        let strayThumb = dir.appendingPathComponent("thumbs/stray.png")
+        try? Data([1, 2, 3]).write(to: strayImg)
+        try? Data([1, 2, 3]).write(to: strayThumb)
+        _ = ClipboardStore(directory: dir, saveDelay: 0)
+        expect(!FileManager.default.fileExists(atPath: strayImg.path) && !FileManager.default.fileExists(atPath: strayThumb.path), "orphan files removed at launch")
+        expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("images/\(it.imageFile!)").path), "referenced image kept")
+
+        try? "{{".write(to: dir.appendingPathComponent("items.json"), atomically: true, encoding: .utf8)
+        try? Data([9]).write(to: strayImg)
+        _ = ClipboardStore(directory: dir, saveDelay: 0)
+        expect(FileManager.default.fileExists(atPath: strayImg.path) && FileManager.default.fileExists(atPath: dir.appendingPathComponent("images/\(it.imageFile!)").path), "nothing is deleted when items.json was corrupt")
+    }
+    // review #4: the debounced save (now encoded off the main thread) still persists
+    do {
+        let dir = makeTempDir()
+        let s = ClipboardStore(directory: dir, saveDelay: 0.05)
+        s.add(.text("debounced"), source: nil)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        s.flush()
+        let r = ClipboardStore(directory: dir, saveDelay: 0)
+        expect(texts(r) == ["debounced"], "debounced save persisted")
+    }
 }
