@@ -53,6 +53,8 @@ class ClipboardMonitor: ObservableObject {
         store.enforceLimits(maxItems: settings.maxItems, autoDeleteDays: settings.autoDeleteAfterDays)
     }
 
+    private var sleepObservers: [NSObjectProtocol] = []
+
     func startMonitoring() {
         stopMonitoring()
         let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
@@ -62,6 +64,23 @@ class ClipboardMonitor: ObservableObject {
         t.tolerance = 0.2
         RunLoop.main.add(t, forMode: .common)   // keep polling while menus/popovers track events
         timer = t
+        observeSleep()
+    }
+
+    /// No polling while the Mac or its screen sleeps; one check right after waking catches anything copied meanwhile.
+    private func observeSleep() {
+        guard sleepObservers.isEmpty else { return }
+        let nc = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification] {
+            sleepObservers.append(nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.stopMonitoring() }
+            })
+        }
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification] {
+            sleepObservers.append(nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.startMonitoring() }
+            })
+        }
     }
 
     func stopMonitoring() {

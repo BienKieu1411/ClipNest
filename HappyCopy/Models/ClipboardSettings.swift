@@ -92,6 +92,13 @@ class AppSettings: ObservableObject {
         didSet { UserDefaults.standard.set(clearOnQuit, forKey: "clearOnQuit") }
     }
 
+    /// Opacity of the glass behind the history panel and Settings (lower = more see-through).
+    @Published var panelOpacity: Double {
+        didSet { UserDefaults.standard.set(panelOpacity, forKey: "panelOpacity") }
+    }
+
+    static let panelOpacityRange: ClosedRange<Double> = 0.3...1.0
+
     var captureRules: CaptureRules {
         var kinds = Set<ClipboardItemType>()
         if storeText { kinds.insert(.text) }
@@ -113,6 +120,8 @@ class AppSettings: ObservableObject {
         self.storeImages = d.object(forKey: "storeImages") as? Bool ?? true
         self.maxTextBytes = d.object(forKey: "maxTextBytes") as? Int ?? CaptureFilter.maxTextBytes
         self.clearOnQuit = d.bool(forKey: "clearOnQuit")
+        let savedOpacity = d.object(forKey: "panelOpacity") as? Double ?? 0.92
+        self.panelOpacity = min(max(savedOpacity, Self.panelOpacityRange.lowerBound), Self.panelOpacityRange.upperBound)
         self.pasteDirectly = UserDefaults.standard.bool(forKey: "pasteDirectly")
         if let data = UserDefaults.standard.data(forKey: "hotKey"),
            let saved = try? JSONDecoder().decode(HotKeyCombo.self, from: data), saved.isValid {

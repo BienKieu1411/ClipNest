@@ -13,6 +13,7 @@ struct ContentView: View {
     var snippets: SnippetStore
     var onChosen: () -> Void = {}
     var onClose: () -> Void = {}
+    var onOpenSettings: () -> Void = {}
 
     @State private var searchText = ""
     @State private var query = ""
@@ -127,7 +128,7 @@ struct ContentView: View {
                     .font(.headline)
                     .padding(.trailing, 4)
 
-                SettingsLink {
+                Button(action: onOpenSettings) {
                     Image(systemName: "gearshape").foregroundStyle(.secondary).glassCircle()
                 }
                 .buttonStyle(.plain)

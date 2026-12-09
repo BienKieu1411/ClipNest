@@ -12,8 +12,7 @@ struct HappyCopyApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     
     var body: some Scene {
-        Settings {
-            SettingsView(monitor: appDelegate.monitor)
-        }
+        // Settings open in their own centred window (see AppDelegate.openSettings).
+        Settings { EmptyView() }
     }
 }
