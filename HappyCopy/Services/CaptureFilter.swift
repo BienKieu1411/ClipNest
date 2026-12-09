@@ -62,3 +62,49 @@ enum CaptureFilter {
         return (false, alreadyNotified)
     }
 }
+
+/// User-configurable recording rules, evaluated before anything is stored.
+struct CaptureRules {
+    static let remoteClipboardType = "com.apple.is-remote-clipboard"
+
+    var ignoredApps: Set<String> = []
+    /// When true, `ignoredApps` is an allow-list: only those apps are recorded.
+    var recordOnlyListedApps = false
+    var ignoreRegex = ""
+    var ignoreRemoteClipboard = false
+    var enabledKinds: Set<ClipboardItemType> = [.text, .url, .image]
+    var maxTextBytes = CaptureFilter.maxTextBytes
+
+    func allows(pasteboardTypes: [String], frontmostBundleID: String?) -> Bool {
+        if pasteboardTypes.contains(where: { CaptureFilter.ignoredTypes.contains($0) }) { return false }
+        if ignoreRemoteClipboard && pasteboardTypes.contains(Self.remoteClipboardType) { return false }
+        if recordOnlyListedApps {
+            guard let id = frontmostBundleID, ignoredApps.contains(id) else { return false }
+        } else if let id = frontmostBundleID, ignoredApps.contains(id) {
+            return false
+        }
+        return true
+    }
+
+    func allows(text: String) -> Bool {
+        if text.utf8.count > maxTextBytes { return false }
+        // An invalid pattern is ignored (never blocks everything); Settings shows the error.
+        guard !ignoreRegex.isEmpty, let regex = try? NSRegularExpression(pattern: ignoreRegex) else { return true }
+        return regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) == nil
+    }
+
+    func allows(kind: ClipboardItemType) -> Bool {
+        enabledKinds.contains(kind)
+    }
+
+    static func regexError(_ pattern: String) -> String? {
+        guard !pattern.isEmpty else { return nil }
+        do {
+            _ = try NSRegularExpression(pattern: pattern)
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+}
+
