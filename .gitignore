@@ -19,3 +19,7 @@ Pods/
 
 # macOS
 .DS_Store
+
+# superpowers workspace
+.superpowers/
+build/
