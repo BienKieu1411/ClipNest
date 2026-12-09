@@ -48,8 +48,62 @@ class AppSettings: ObservableObject {
 
     var ignoredAppSet: Set<String> { Set(ignoredApps) }
 
+    /// When true, `ignoredApps` is an allow-list.
+    @Published var recordOnlyListedApps: Bool {
+        didSet { UserDefaults.standard.set(recordOnlyListedApps, forKey: "recordOnlyListedApps") }
+    }
+
+    /// Text matching this regular expression is never recorded.
+    @Published var ignoreRegex: String {
+        didSet { UserDefaults.standard.set(ignoreRegex, forKey: "ignoreRegex") }
+    }
+
+    @Published var ignoreRemoteClipboard: Bool {
+        didSet { UserDefaults.standard.set(ignoreRemoteClipboard, forKey: "ignoreRemoteClipboard") }
+    }
+
+    @Published var storeText: Bool {
+        didSet { UserDefaults.standard.set(storeText, forKey: "storeText") }
+    }
+
+    @Published var storeURLs: Bool {
+        didSet { UserDefaults.standard.set(storeURLs, forKey: "storeURLs") }
+    }
+
+    @Published var storeImages: Bool {
+        didSet { UserDefaults.standard.set(storeImages, forKey: "storeImages") }
+    }
+
+    /// Longest text (in bytes) that is kept.
+    @Published var maxTextBytes: Int {
+        didSet { UserDefaults.standard.set(maxTextBytes, forKey: "maxTextBytes") }
+    }
+
+    @Published var clearOnQuit: Bool {
+        didSet { UserDefaults.standard.set(clearOnQuit, forKey: "clearOnQuit") }
+    }
+
+    var captureRules: CaptureRules {
+        var kinds = Set<ClipboardItemType>()
+        if storeText { kinds.insert(.text) }
+        if storeURLs { kinds.insert(.url) }
+        if storeImages { kinds.insert(.image) }
+        return CaptureRules(ignoredApps: ignoredAppSet, recordOnlyListedApps: recordOnlyListedApps,
+                            ignoreRegex: ignoreRegex, ignoreRemoteClipboard: ignoreRemoteClipboard,
+                            enabledKinds: kinds, maxTextBytes: maxTextBytes)
+    }
+
     private init() {
-        self.ignoredApps = UserDefaults.standard.stringArray(forKey: "ignoredApps") ?? []
+        let d = UserDefaults.standard
+        self.ignoredApps = d.stringArray(forKey: "ignoredApps") ?? []
+        self.recordOnlyListedApps = d.bool(forKey: "recordOnlyListedApps")
+        self.ignoreRegex = d.string(forKey: "ignoreRegex") ?? ""
+        self.ignoreRemoteClipboard = d.bool(forKey: "ignoreRemoteClipboard")
+        self.storeText = d.object(forKey: "storeText") as? Bool ?? true
+        self.storeURLs = d.object(forKey: "storeURLs") as? Bool ?? true
+        self.storeImages = d.object(forKey: "storeImages") as? Bool ?? true
+        self.maxTextBytes = d.object(forKey: "maxTextBytes") as? Int ?? CaptureFilter.maxTextBytes
+        self.clearOnQuit = d.bool(forKey: "clearOnQuit")
         self.pasteDirectly = UserDefaults.standard.bool(forKey: "pasteDirectly")
         if let data = UserDefaults.standard.data(forKey: "hotKey"),
            let saved = try? JSONDecoder().decode(HotKeyCombo.self, from: data), saved.isValid {

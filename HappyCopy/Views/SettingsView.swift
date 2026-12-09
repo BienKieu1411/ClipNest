@@ -65,7 +65,7 @@ struct SettingsView: View {
 
                     Toggle("Paste directly into the previous app", isOn: $settings.pasteDirectly)
                         .onChange(of: settings.pasteDirectly) { _, enabled in
-                            if enabled { requestAccessibility() }
+                            if enabled { PasteService.requestAccess() }
                         }
 
                     Text("Direct paste needs Accessibility permission. Without it, the item is only copied.")
@@ -86,9 +86,13 @@ struct SettingsView: View {
                             Text("100").tag(100)
                             Text("200").tag(200)
                             Text("500").tag(500)
+                            Text("1000").tag(1000)
+                            Text("2000").tag(2000)
                         }
                         .frame(width: 100)
                     }
+
+                    Toggle("Clear history when quitting (pinned items stay)", isOn: $settings.clearOnQuit)
                     
                     HStack {
                         Text("Auto-delete after")
@@ -105,11 +109,53 @@ struct SettingsView: View {
                 
                 Divider()
 
-                settingsSection(title: "Ignored apps") {
-                    if settings.ignoredApps.isEmpty {
-                        Text("Copies from these apps are never recorded.")
+                settingsSection(title: "What to record") {
+                    Toggle("Text", isOn: $settings.storeText)
+                    Toggle("Links", isOn: $settings.storeURLs)
+                    Toggle("Images", isOn: $settings.storeImages)
+                    Toggle("Ignore Universal Clipboard (copied on iPhone/iPad)", isOn: $settings.ignoreRemoteClipboard)
+
+                    HStack {
+                        Text("Longest text kept")
+                        Picker("", selection: $settings.maxTextBytes) {
+                            Text("10 KB").tag(10_000)
+                            Text("100 KB").tag(100_000)
+                            Text("1 MB").tag(1_000_000)
+                        }
+                        .frame(width: 100)
+                    }
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Never record text matching this pattern (regular expression)")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        TextField("e.g. ^sk-[A-Za-z0-9]+", text: $settings.ignoreRegex)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(.body, design: .monospaced))
+                        if let error = CaptureRules.regexError(settings.ignoreRegex) {
+                            Text("Invalid pattern, ignored: \(error)")
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                        }
+                    }
+                }
+
+                Divider()
+
+                settingsSection(title: "Apps") {
+                    Picker("", selection: $settings.recordOnlyListedApps) {
+                        Text("Record everything except these apps").tag(false)
+                        Text("Record only these apps").tag(true)
+                    }
+                    .pickerStyle(.radioGroup)
+                    .labelsHidden()
+
+                    if settings.ignoredApps.isEmpty {
+                        Text(settings.recordOnlyListedApps
+                             ? "The list is empty, so nothing is recorded. Add an app below."
+                             : "Copies from listed apps are never recorded.")
+                            .font(.caption)
+                            .foregroundStyle(settings.recordOnlyListedApps ? .red : .secondary)
                     }
 
                     ForEach(settings.ignoredApps, id: \.self) { bundleID in
@@ -134,6 +180,17 @@ struct SettingsView: View {
                         }
                     }
                     .fixedSize()
+                }
+
+                Divider()
+
+                settingsSection(title: "Clipboard access (macOS)") {
+                    Text(accessStatusText)
+                        .font(.caption)
+                        .foregroundStyle(PasteboardAccess.state == .denied ? .red : .secondary)
+
+                    Button("Open Privacy & Security settings") { PasteboardAccess.openSettings() }
+                        .buttonStyle(.link)
                 }
 
                 Divider()
@@ -189,16 +246,20 @@ struct SettingsView: View {
         }
     }
 
+    private var accessStatusText: LocalizedStringKey {
+        switch PasteboardAccess.state {
+        case .allowed: return "macOS lets ClipNest read the clipboard."
+        case .denied: return "macOS blocks ClipNest from reading the clipboard. Allow it under Privacy & Security → Paste from Other Apps."
+        case .ask, .systemDefault: return "macOS may ask before ClipNest reads the clipboard. Choose Allow so copies keep being recorded."
+        case .unknown: return "This macOS version does not restrict clipboard reading."
+        }
+    }
+
     private func appName(for bundleID: String) -> String {
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
             return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
         }
         return bundleID
-    }
-
-    private func requestAccessibility() {
-        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
     }
 
     private func openAccessibilitySettings() {

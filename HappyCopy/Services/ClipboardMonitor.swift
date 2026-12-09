@@ -14,6 +14,11 @@ class ClipboardMonitor: ObservableObject {
 
     var items: [ClipboardItem] { store.items }
 
+    /// Pause / "ignore next copy" state; `isPaused` mirrors it for the UI and menu-bar icon.
+    private(set) var pause = RecordingPause()
+    @Published private(set) var isPaused = false
+    @Published private(set) var ignoreNextArmed = false
+
     private var timer: Timer?
     private var maintenanceTimer: Timer?
     private var lastChangeCount: Int
@@ -51,6 +56,7 @@ class ClipboardMonitor: ObservableObject {
     func startMonitoring() {
         stopMonitoring()
         let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+            self?.syncPauseState()
             self?.checkClipboard()
         }
         t.tolerance = 0.2
@@ -63,6 +69,44 @@ class ClipboardMonitor: ObservableObject {
         timer = nil
     }
 
+    // MARK: - Pause
+
+    func pauseFor(minutes: Int) {
+        pause.until = Date().addingTimeInterval(Double(minutes) * 60)
+        syncPauseState()
+    }
+
+    func pauseUntilResumed() {
+        pause.until = .distantFuture
+        syncPauseState()
+    }
+
+    func resume() {
+        pause.until = nil
+        syncPauseState()
+    }
+
+    func ignoreNextCopy() {
+        pause.ignoreNext = true
+        syncPauseState()
+    }
+
+    func cancelIgnoreNext() {
+        pause.ignoreNext = false
+        syncPauseState()
+    }
+
+    /// "Clear the last N minutes"; pinned items stay.
+    func clearLast(minutes: Int) {
+        store.deleteUnpinned(since: Date().addingTimeInterval(-Double(minutes) * 60))
+    }
+
+    private func syncPauseState() {
+        let paused = pause.isPaused()
+        if paused != isPaused { isPaused = paused }
+        if pause.ignoreNext != ignoreNextArmed { ignoreNextArmed = pause.ignoreNext }
+    }
+
     // MARK: - Capture
 
     private func checkClipboard() {
@@ -70,11 +114,15 @@ class ClipboardMonitor: ObservableObject {
         guard pasteboard.changeCount != lastChangeCount else { return }
         lastChangeCount = pasteboard.changeCount
 
+        if pause.consumeIfSkipping() {
+            syncPauseState()
+            return
+        }
+
         let types = pasteboard.types ?? []
         let front = NSWorkspace.shared.frontmostApplication
-        if CaptureFilter.shouldIgnore(pasteboardTypes: types.map(\.rawValue),
-                                      frontmostBundleID: front?.bundleIdentifier,
-                                      ignoredApps: AppSettings.shared.ignoredAppSet) {
+        let rules = AppSettings.shared.captureRules
+        guard rules.allows(pasteboardTypes: types.map(\.rawValue), frontmostBundleID: front?.bundleIdentifier) else {
             return
         }
 
@@ -91,11 +139,14 @@ class ClipboardMonitor: ObservableObject {
 
         switch CaptureFilter.chooseKind(hasFileURLs: !fileURLs.isEmpty, string: string, hasImage: hasImage) {
         case .files:
-            handleFileURLs(fileURLs, source: source)
+            handleFileURLs(fileURLs, source: source, rules: rules)
         case .text:
-            guard let text = string, !CaptureFilter.exceedsTextCap(text) else { return }
-            store.add(CaptureFilter.isURL(text) ? .url(text) : .text(text), source: source)
+            guard let text = string, rules.allows(text: text) else { return }
+            let isURL = CaptureFilter.isURL(text)
+            guard rules.allows(kind: isURL ? .url : .text) else { return }
+            store.add(isURL ? .url(text) : .text(text), source: source)
         case .image:
+            guard rules.allows(kind: .image) else { return }
             if let data = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff),
                let image = NSImage(data: data) {
                 addImage(image, format: nil, source: source)
@@ -113,10 +164,11 @@ class ClipboardMonitor: ObservableObject {
                          width: encoded.width, height: encoded.height), source: source)
     }
 
-    private func handleFileURLs(_ urls: [URL], source: SourceApp?) {
+    private func handleFileURLs(_ urls: [URL], source: SourceApp?, rules: CaptureRules) {
         let imageFiles = urls.filter { isImageFile($0) }
 
         if !imageFiles.isEmpty {
+            guard rules.allows(kind: .image) else { return }
             for url in imageFiles {
                 if let image = NSImage(contentsOf: url) {
                     addImage(image, format: url.pathExtension, source: source)
@@ -124,6 +176,7 @@ class ClipboardMonitor: ObservableObject {
             }
         } else {
             let names = urls.map { $0.lastPathComponent }.joined(separator: "\n")
+            guard rules.allows(kind: .text), rules.allows(text: names) else { return }
             store.add(.text(names), source: source)
         }
     }

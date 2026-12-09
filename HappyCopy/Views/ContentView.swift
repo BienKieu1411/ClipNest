@@ -42,6 +42,19 @@ struct ContentView: View {
 
             Divider()
 
+            if PasteboardAccess.state == .denied {
+                Button {
+                    PasteboardAccess.openSettings()
+                } label: {
+                    Label("macOS blocks clipboard access. Click to fix.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(8)
+                        .background(Color.orange.opacity(0.2))
+                }
+                .buttonStyle(.plain)
+            }
+
             searchFilterBar
 
             Divider()
@@ -89,6 +102,8 @@ struct ContentView: View {
             .buttonStyle(.plain)
             .help("Settings")
 
+            pauseMenu
+
             Spacer()
 
             Text(countText(items))
@@ -106,6 +121,33 @@ struct ContentView: View {
             .help(deleteTooltip(items))
         }
         .padding(12)
+    }
+
+    private var pauseMenu: some View {
+        Menu {
+            if monitor.isPaused {
+                Button("Resume recording") { monitor.resume() }
+            } else {
+                Button("Pause for 5 minutes") { monitor.pauseFor(minutes: 5) }
+                Button("Pause for 30 minutes") { monitor.pauseFor(minutes: 30) }
+                Button("Pause for 1 hour") { monitor.pauseFor(minutes: 60) }
+                Button("Pause until resumed") { monitor.pauseUntilResumed() }
+            }
+            Button(monitor.ignoreNextArmed ? "Recording the next copy again" : "Ignore the next copy") {
+                if monitor.ignoreNextArmed { monitor.cancelIgnoreNext() } else { monitor.ignoreNextCopy() }
+            }
+            Divider()
+            Button("Clear the last 5 minutes") { monitor.clearLast(minutes: 5) }
+            Button("Clear the last 15 minutes") { monitor.clearLast(minutes: 15) }
+            Button("Clear the last hour") { monitor.clearLast(minutes: 60) }
+        } label: {
+            Image(systemName: monitor.isPaused ? "pause.circle.fill" : (monitor.ignoreNextArmed ? "eye.slash" : "pause.circle"))
+                .foregroundStyle(monitor.isPaused || monitor.ignoreNextArmed ? Color.orange : Color.secondary)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(monitor.isPaused ? "Recording is paused" : "Pause recording")
     }
 
     private var isFiltering: Bool { selectedFilter != nil || !query.isEmpty }

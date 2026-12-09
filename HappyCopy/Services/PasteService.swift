@@ -7,7 +7,15 @@ import AppKit
 import ApplicationServices
 
 enum PasteService {
-    static var isTrusted: Bool { AXIsProcessTrusted() }
+    /// Posting ⌘V needs "post event" access, which System Settings lists under Accessibility.
+    static var isTrusted: Bool { AXIsProcessTrusted() || CGPreflightPostEventAccess() }
+
+    /// Shows the system prompt once; the user then enables ClipNest under Accessibility.
+    static func requestAccess() {
+        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+        _ = CGRequestPostEventAccess()
+    }
 
     /// No-op without Accessibility permission; the item is already on the pasteboard.
     static func paste(into app: NSRunningApplication?) {

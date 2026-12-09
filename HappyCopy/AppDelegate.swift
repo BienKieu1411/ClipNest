@@ -8,9 +8,11 @@
 import SwiftUI
 import AppKit
 import UserNotifications
+import Combine
 
 class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem?
+    private var cancellables = Set<AnyCancellable>()
     var popover = NSPopover()
     /// The app that was frontmost before the popover opened (target of direct paste).
     var previousApp: NSRunningApplication?
@@ -51,6 +53,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         monitor.startMonitoring()
 
+        // Paused recording shows a different menu-bar icon.
+        monitor.$isPaused
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] paused in
+                let name = paused ? "pause.circle.fill" : "sparkle.text.clipboard.fill"
+                self?.statusItem?.button?.image = NSImage(systemSymbolName: name, accessibilityDescription: AppInfo.name)
+            }
+            .store(in: &cancellables)
+
         HotKeyManager.shared.onTrigger = { [weak self] in self?.togglePopover() }
         HotKeyManager.shared.register(AppSettings.shared.hotKey)
         
@@ -58,6 +69,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     func applicationWillTerminate(_ notification: Notification) {
+        if AppSettings.shared.clearOnQuit { monitor.store.clearUnpinned() }
         monitor.store.flush()
     }
 
