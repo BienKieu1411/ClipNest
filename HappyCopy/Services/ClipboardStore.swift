@@ -87,6 +87,15 @@ final class ClipboardStore: ObservableObject {
         scheduleSave()
     }
 
+    /// Removes unpinned items copied at or after `date` ("clear the last N minutes").
+    func deleteUnpinned(since date: Date) {
+        let drop = items.filter { !$0.pinned && $0.timestamp >= date }
+        guard !drop.isEmpty else { return }
+        drop.forEach(discardFiles(of:))
+        items = items.filter { $0.pinned || $0.timestamp < date }
+        scheduleSave()
+    }
+
     func clearUnpinned() {
         let (keep, drop) = (items.filter { $0.pinned }, items.filter { !$0.pinned })
         drop.forEach(discardFiles(of:))
@@ -219,7 +228,7 @@ final class ClipboardStore: ObservableObject {
             return ClipboardItem(
                 id: id, type: .image, timestamp: Date(), pinned: false,
                 text: nil, contentHash: CaptureFilter.contentHash(data),
-                searchText: preview.lowercased(), previewText: preview,
+                searchText: SearchFolding.fold(preview), previewText: preview,
                 sourceAppName: source?.name, sourceBundleID: source?.bundleID,
                 imageFile: imageFile, thumbFile: thumbName,
                 imageWidth: width, imageHeight: height, imageFormat: normalized, isCompressed: compressed)
@@ -230,7 +239,7 @@ final class ClipboardStore: ObservableObject {
         ClipboardItem(
             id: UUID(), type: type, timestamp: Date(), pinned: false,
             text: text, contentHash: CaptureFilter.contentHash(Data(text.utf8)),
-            searchText: String(text.prefix(ClipboardItem.searchTextLimit)).lowercased(), previewText: preview,
+            searchText: SearchFolding.fold(String(text.prefix(ClipboardItem.searchTextLimit))), previewText: preview,
             sourceAppName: source?.name, sourceBundleID: source?.bundleID,
             imageFile: nil, thumbFile: nil, imageWidth: nil, imageHeight: nil, imageFormat: nil, isCompressed: false)
     }

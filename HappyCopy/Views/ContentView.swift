@@ -27,7 +27,7 @@ struct ContentView: View {
         }
 
         if !query.isEmpty {
-            let needle = query.lowercased()
+            let needle = SearchFolding.fold(query)
             items = items.filter { $0.searchText.contains(needle) }
         }
 

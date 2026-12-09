@@ -34,7 +34,7 @@ struct ClipboardItem: Identifiable, Codable, Equatable {
 
     let text: String?
     let contentHash: String
-    /// Lowercased text used by search (capped), or the preview for images.
+    /// Case- and accent-folded text used by search (capped), or the preview for images.
     let searchText: String
     let previewText: String
 
