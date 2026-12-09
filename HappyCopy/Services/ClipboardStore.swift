@@ -63,6 +63,31 @@ final class ClipboardStore: ObservableObject {
         return built
     }
 
+    /// Merges archived items: ones already present (same type and content hash) are skipped, the rest keep
+    /// their pin flag, time and source app.
+    func importItems(_ archived: [ArchivedItem]) {
+        for a in archived {
+            let i = a.item
+            if items.contains(where: { $0.contentHash == i.contentHash && $0.type == i.type }) { continue }
+            let draft: ClipboardDraft
+            switch i.type {
+            case .text: draft = .text(i.text ?? "")
+            case .url: draft = .url(i.text ?? "")
+            case .image:
+                guard let data = a.imageData else { continue }
+                draft = .image(data, format: i.imageFormat, compressed: i.isCompressed, width: i.imageWidth ?? 0, height: i.imageHeight ?? 0)
+            }
+            let added = add(draft, source: nil)
+            guard let index = items.firstIndex(where: { $0.id == added.id }) else { continue }
+            items[index].pinned = i.pinned
+            items[index].timestamp = i.timestamp
+            items[index].sourceAppName = i.sourceAppName
+            items[index].sourceBundleID = i.sourceBundleID
+        }
+        items.sort { a, b in a.pinned != b.pinned ? a.pinned : a.timestamp > b.timestamp }
+        scheduleSave()
+    }
+
     /// Moves an existing item to the top of its section (pinned stay above unpinned) and refreshes its time.
     func bump(_ id: UUID) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }

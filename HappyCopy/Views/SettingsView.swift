@@ -8,11 +8,14 @@
 import SwiftUI
 import ServiceManagement
 import ApplicationServices
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @ObservedObject var monitor: ClipboardMonitor
     @StateObject private var settings = AppSettings.shared
     @ObservedObject private var hotKeys = HotKeyManager.shared
+    @State private var archivePassphrase = ""
+    @State private var archiveMessage: String?
     
     var body: some View {
         VStack(spacing: 0) {
@@ -190,6 +193,20 @@ struct SettingsView: View {
 
                 Divider()
 
+                settingsSection(title: "Backup") {
+                    SecureField("Passphrase (optional, encrypts the file)", text: $archivePassphrase)
+                        .textFieldStyle(.roundedBorder)
+                    HStack {
+                        Button("Export…") { exportHistory() }
+                        Button("Import…") { importHistory() }
+                    }
+                    if let archiveMessage {
+                        Text(archiveMessage).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+
+                Divider()
+
                 settingsSection(title: "Clipboard access (macOS)") {
                     Text(accessStatusText)
                         .font(.caption)
@@ -249,6 +266,41 @@ struct SettingsView: View {
                 && $0.bundleIdentifier != nil
                 && $0.bundleIdentifier != Bundle.main.bundleIdentifier
                 && !settings.ignoredApps.contains($0.bundleIdentifier!)
+        }
+    }
+
+    private func exportHistory() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "ClipNest.clipnest"
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let store = monitor.store
+        do {
+            let data = try HistoryArchive.export(items: store.items, imageData: { store.imageData(for: $0) },
+                                                 passphrase: archivePassphrase)
+            try data.write(to: url, options: .atomic)
+            archiveMessage = String(localized: "Exported \(store.items.count) items.")
+        } catch {
+            archiveMessage = String(localized: "Export failed: \(error.localizedDescription)")
+        }
+    }
+
+    private func importHistory() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let archived = try HistoryArchive.importItems(try Data(contentsOf: url), passphrase: archivePassphrase)
+            let before = monitor.store.items.count
+            monitor.store.importItems(archived)
+            archiveMessage = String(localized: "Imported \(max(0, monitor.store.items.count - before)) new items.")
+        } catch HistoryArchive.ArchiveError.passphraseRequired {
+            archiveMessage = String(localized: "This file is encrypted. Enter its passphrase first.")
+        } catch HistoryArchive.ArchiveError.wrongPassphraseOrCorrupt {
+            archiveMessage = String(localized: "Wrong passphrase, or the file is damaged.")
+        } catch {
+            archiveMessage = String(localized: "This is not a ClipNest backup.")
         }
     }
 
