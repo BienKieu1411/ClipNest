@@ -39,7 +39,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         
         if let button = statusItem?.button {
-            button.image = NSImage(systemSymbolName: "sparkle.text.clipboard.fill", accessibilityDescription: AppInfo.name)
+            button.image = MenuBarIcon.image(paused: false)
             button.action = #selector(togglePopover)
         }
         
@@ -69,8 +69,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         monitor.$isPaused
             .receive(on: DispatchQueue.main)
             .sink { [weak self] paused in
-                let name = paused ? "pause.circle.fill" : "sparkle.text.clipboard.fill"
-                self?.statusItem?.button?.image = NSImage(systemSymbolName: name, accessibilityDescription: AppInfo.name)
+                self?.statusItem?.button?.image = MenuBarIcon.image(paused: paused)
             }
             .store(in: &cancellables)
 
