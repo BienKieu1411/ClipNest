@@ -10,254 +10,184 @@ import Combine
 import UserNotifications
 
 class ClipboardMonitor: ObservableObject {
-    @Published var items: [ClipboardItem] = []
-    
+    let store: ClipboardStore
+
+    var items: [ClipboardItem] { store.items }
+
     private var timer: Timer?
+    private var maintenanceTimer: Timer?
     private var lastChangeCount: Int
-    private var maxItems: Int {
-        AppSettings.shared.maxItems
-    }
-    
     private var hasNotifiedNearMax = false
-    
-    init() {
+    private var cancellables = Set<AnyCancellable>()
+
+    init(store: ClipboardStore) {
+        self.store = store
         self.lastChangeCount = NSPasteboard.general.changeCount
-        
-        loadFromDisk()
-        
-        NotificationCenter.default.addObserver(self, selector: #selector(maxItemsDidChange), name: .maxItemsChanged, object: nil)
-        
-        setupAutoDeleteTimer()
-    }
-    
-    @objc private func maxItemsDidChange(_ notification: Notification) {
-        guard let newMax = notification.object as? Int else { return }
-        
-        if items.count > newMax {
-            items = Array(items.prefix(newMax))
-            saveToDisk()
+
+        // Views observe the monitor, so forward store changes.
+        store.objectWillChange
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
+
+        let settings = AppSettings.shared
+        settings.$maxItems.dropFirst()
+            .merge(with: settings.$autoDeleteAfterDays.dropFirst())
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.enforceLimits() }
+            .store(in: &cancellables)
+
+        enforceLimits()
+        maintenanceTimer = Timer.scheduledTimer(withTimeInterval: 3_600, repeats: true) { [weak self] _ in
+            self?.enforceLimits()
         }
     }
-    
-    private func setupAutoDeleteTimer() {
-        Timer.scheduledTimer(withTimeInterval: 86400, repeats: true) { [weak self] _ in
-            self?.deleteOldItems()
-        }
+
+    private func enforceLimits() {
+        let settings = AppSettings.shared
+        store.enforceLimits(maxItems: settings.maxItems, autoDeleteDays: settings.autoDeleteAfterDays)
     }
-    
-    private func deleteOldItems() {
-        let days = AppSettings.shared.autoDeleteAfterDays
-        
-        guard days > 0 else { return }
-        
-        let cutoffDate = Date().addingTimeInterval(TimeInterval(-Double(days * 86400)))
-        let oldCount = items.count
-        
-        items.removeAll { $0.timestamp < cutoffDate }
-        
-        if items.count < oldCount {
-            saveToDisk()
-        }
-    }
-    
+
     func startMonitoring() {
-        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+        stopMonitoring()
+        let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
             self?.checkClipboard()
         }
+        t.tolerance = 0.2
+        RunLoop.main.add(t, forMode: .common)   // keep polling while menus/popovers track events
+        timer = t
     }
-    
+
     func stopMonitoring() {
         timer?.invalidate()
         timer = nil
     }
-    
+
+    // MARK: - Capture
+
     private func checkClipboard() {
         let pasteboard = NSPasteboard.general
-        
-        guard pasteboard.changeCount != lastChangeCount else {
-            return
-        }
-        
+        guard pasteboard.changeCount != lastChangeCount else { return }
         lastChangeCount = pasteboard.changeCount
-        
-        if let fileURLs = pasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL], !fileURLs.isEmpty {
-            handleFileURLs(fileURLs)
+
+        let types = pasteboard.types ?? []
+        let front = NSWorkspace.shared.frontmostApplication
+        if CaptureFilter.shouldIgnore(pasteboardTypes: types.map(\.rawValue),
+                                      frontmostBundleID: front?.bundleIdentifier,
+                                      ignoredApps: AppSettings.shared.ignoredAppSet) {
             return
         }
-        
-        if let imageData = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff) {
-            handleImage(imageData)
-            return
+
+        let source = front.flatMap { app -> SourceApp? in
+            guard let id = app.bundleIdentifier else { return nil }
+            return SourceApp(name: app.localizedName ?? id, bundleID: id)
         }
-        
-        guard let text = pasteboard.string(forType: .string) else {
-            return
-        }
-        
-        guard !text.isEmpty else {
-            return
-        }
-        
-        if isValidURL(text) {
-            handleURL(text)
-        } else {
-            handleText(text)
-        }
-    }
-    
-    private func handleText(_ text: String) {
-        let newItem = ClipboardItem(text: text)
-        addItem(newItem)
-    }
-    
-    private func handleURL(_ urlString: String) {
-        let newItem = ClipboardItem(url: urlString)
-        addItem(newItem)
-    }
-    
-    private func handleImage(_ imageData: Data) {
-        guard let image = NSImage(data: imageData) else {
-            return
-        }
-        
-        let newItem = ClipboardItem(image: image)
-        addItem(newItem)
-    }
-    
-    private func handleImageFiles(_ imageURLs: [URL]) {
-        for imageURL in imageURLs {
-            if let image = NSImage(contentsOf: imageURL) {
-                let format = imageURL.pathExtension
-                let newItem = ClipboardItem(image: image, format: format)
-                addItem(newItem)
+
+        // Only real file URLs: a copied web link also reads as an NSURL.
+        let fileURLs = (pasteboard.readObjects(forClasses: [NSURL.self],
+                                               options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
+        let hasImage = types.contains(.png) || types.contains(.tiff)
+        let string = pasteboard.string(forType: .string)
+
+        switch CaptureFilter.chooseKind(hasFileURLs: !fileURLs.isEmpty, string: string, hasImage: hasImage) {
+        case .files:
+            handleFileURLs(fileURLs, source: source)
+        case .text:
+            guard let text = string, !CaptureFilter.exceedsTextCap(text) else { return }
+            store.add(CaptureFilter.isURL(text) ? .url(text) : .text(text), source: source)
+        case .image:
+            if let data = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff),
+               let image = NSImage(data: data) {
+                addImage(image, format: nil, source: source)
             }
+        case .none:
+            return
         }
+
+        checkNearMaxItems()
     }
-    
-    private func handleFileURLs(_ urls: [URL]) {
+
+    private func addImage(_ image: NSImage, format: String?, source: SourceApp?) {
+        guard let encoded = ImageEncoding.encode(image) else { return }
+        store.add(.image(encoded.data, format: format, compressed: encoded.compressed,
+                         width: encoded.width, height: encoded.height), source: source)
+    }
+
+    private func handleFileURLs(_ urls: [URL], source: SourceApp?) {
         let imageFiles = urls.filter { isImageFile($0) }
-        
+
         if !imageFiles.isEmpty {
-            handleImageFiles(imageFiles)
+            for url in imageFiles {
+                if let image = NSImage(contentsOf: url) {
+                    addImage(image, format: url.pathExtension, source: source)
+                }
+            }
         } else {
-            let fileList = urls.map { $0.lastPathComponent }.joined(separator: "\n")
-            handleText(fileList)
+            let names = urls.map { $0.lastPathComponent }.joined(separator: "\n")
+            store.add(.text(names), source: source)
         }
     }
-    
+
     private func isImageFile(_ url: URL) -> Bool {
         let imageExtensions = [
             "png", "jpg", "jpeg", "gif", "bmp",
             "tiff", "tif", "heic", "heif", "webp",
             "ico", "icns", "svg", "raw", "cr2", "nef"
         ]
-        let ext = url.pathExtension.lowercased()
-        return imageExtensions.contains(ext)
+        return imageExtensions.contains(url.pathExtension.lowercased())
     }
-    
-    private func isValidURL(_ string: String) -> Bool {
-        if string.hasPrefix("http://") || string.hasPrefix("https://") {
-            return true
-        }
-        
-        if let url = URL(string: string),
-           url.scheme != nil,
-           url.host != nil {
-            return true
-        }
-        
-        return false
-    }
-    
-    private func addItem(_ item: ClipboardItem) {
-        items.insert(item, at: 0)
-        
-        if items.count > maxItems {
-            items = Array(items.prefix(maxItems))
-        }
-        
-        checkNearMaxItems()
-        
-        saveToDisk()
-    }
-    
+
     private func checkNearMaxItems() {
-        let threshold = Int(Double(maxItems) * 0.9)
-        
-        if items.count >= threshold && !hasNotifiedNearMax {
-            hasNotifiedNearMax = true
-            
-            if AppSettings.shared.showNotifications {
-                showNotification(
-                    title: "Clipboard",
-                    body: "Your clipboard nearly full (\(items.count) / \(maxItems) items). Consider clearing some to free up space."
-                )
-            }
-            
-            if items.count < threshold - 5 {
-                hasNotifiedNearMax = false
-            }
+        let max = AppSettings.shared.maxItems
+        let count = store.items.filter { !$0.pinned }.count
+        let decision = CaptureFilter.nearFullDecision(count: count, max: max, alreadyNotified: hasNotifiedNearMax)
+        hasNotifiedNearMax = decision.notified
+
+        if decision.notify && AppSettings.shared.showNotifications {
+            showNotification(
+                title: AppInfo.name,
+                body: String(localized: "Your clipboard is nearly full (\(count) / \(max) items). Consider clearing some to free up space.")
+            )
         }
     }
-    
-    func copyItem(_ item: ClipboardItem) {
+
+    // MARK: - Actions
+
+    func copyItem(_ item: ClipboardItem, plainTextOnly: Bool = false) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        
+
         switch item.type {
         case .text, .url:
             if let text = item.text {
                 pasteboard.setString(text, forType: .string)
             }
-            
         case .image:
-            if let image = item.image {
+            if let data = store.imageData(for: item), let image = NSImage(data: data) {
                 pasteboard.writeObjects([image])
             }
         }
-        
-        
+
         lastChangeCount = pasteboard.changeCount
+        store.bump(item.id)
     }
-    
+
     func deleteItem(_ item: ClipboardItem) {
-        items.removeAll { $0.id == item.id }
-        saveToDisk()
+        ThumbnailCache.shared.remove(item.id)
+        store.delete(item.id)
     }
-    
+
     func clearAll() {
-        items.removeAll()
-        saveToDisk()
+        store.items.forEach { ThumbnailCache.shared.remove($0.id) }
+        store.clearUnpinned()
     }
-    
-    private func saveToDisk() {
-        let encoder = JSONEncoder()
-        if let encoded = try? encoder.encode(items) {
-            UserDefaults.standard.set(encoded, forKey: "clipboardHistory")
-        }
-    }
-    
-    private func loadFromDisk() {
-        guard let data = UserDefaults.standard.data(forKey: "clipboardHistory"),
-              let decoded = try? JSONDecoder().decode([ClipboardItem].self, from: data) else {
-            return
-        }
-        
-        items = decoded
-    }
-    
+
     private func showNotification(title: String, body: String) {
         let notification = UNMutableNotificationContent()
         notification.title = title
         notification.body = body
         notification.sound = .default
-        
-        let request = UNNotificationRequest(
-            identifier: UUID().uuidString,
-            content: notification,
-            trigger: nil
-        )
-        
+
+        let request = UNNotificationRequest(identifier: UUID().uuidString, content: notification, trigger: nil)
         UNUserNotificationCenter.current().add(request)
     }
 }

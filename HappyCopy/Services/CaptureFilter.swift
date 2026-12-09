@@ -52,4 +52,13 @@ enum CaptureFilter {
     static func contentHash(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
+
+    /// Notify once when the unpinned count reaches 90 % of the limit; re-arm when it drops below 80 %.
+    static func nearFullDecision(count: Int, max: Int, alreadyNotified: Bool) -> (notify: Bool, notified: Bool) {
+        guard max > 0 else { return (false, false) }
+        let ratio = Double(count) / Double(max)
+        if ratio < 0.8 { return (false, false) }
+        if ratio >= 0.9 && !alreadyNotified { return (true, true) }
+        return (false, alreadyNotified)
+    }
 }

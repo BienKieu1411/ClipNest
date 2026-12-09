@@ -22,14 +22,8 @@ struct ContentView: View {
         }
         
         if !searchText.isEmpty {
-            items = items.filter { item in
-                switch item.type {
-                case .text, .url:
-                    return item.text?.localizedCaseInsensitiveContains(searchText) ?? false
-                case .image:
-                    return item.preview.localizedCaseInsensitiveContains(searchText)
-                }
-            }
+            let needle = searchText.lowercased()
+            items = items.filter { $0.searchText.contains(needle) }
         }
         
         return items
@@ -200,6 +194,7 @@ struct ContentView: View {
                 ForEach(filteredItems) { item in
                     ClipboardItemRow(
                         item: item,
+                        store: monitor.store,
                         isHovered: hoveredItemID == item.id,
                         onCopy: { monitor.copyItem(item) },
                         onDelete: { monitor.deleteItem(item) }
@@ -233,6 +228,7 @@ struct ContentView: View {
 // MARK: - Clipboard Item Row
 struct ClipboardItemRow: View {
     let item: ClipboardItem
+    let store: ClipboardStore
     let isHovered: Bool
     let onCopy: () -> Void
     let onDelete: () -> Void
@@ -294,8 +290,8 @@ struct ClipboardItemRow: View {
             onCopy()
         }
         .popover(isPresented: $showImagePreview, arrowEdge: .trailing) {
-            if let image = item.image {
-                ImagePreview(image: image, preview: item.preview)
+            if let image = ThumbnailCache.shared.fullImage(for: item, store: store) {
+                ImagePreview(image: image, preview: item.previewText)
             }
         }
     }
@@ -319,7 +315,7 @@ struct ClipboardItemRow: View {
         VStack(alignment: .leading, spacing: 4) {
             ClickableURL(urlString: item.text ?? "")
             
-            Text(item.preview)
+            Text(item.previewText)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -328,7 +324,7 @@ struct ClipboardItemRow: View {
     
     private var imageContent: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if let image = item.image {
+            if let image = ThumbnailCache.shared.thumbnail(for: item, store: store) {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
@@ -336,7 +332,7 @@ struct ClipboardItemRow: View {
                     .cornerRadius(4)
             }
             
-            Text(item.preview)
+            Text(item.previewText)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -436,7 +432,7 @@ extension View {
 // MARK: - Preview
 struct ContentView_Previews: PreviewProvider {
     static var previews: some View {
-        ContentView(monitor: ClipboardMonitor())
+        ContentView(monitor: ClipboardMonitor(store: ClipboardStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent("clipnest-preview"))))
             .frame(width: 350, height: 500)
     }
 }

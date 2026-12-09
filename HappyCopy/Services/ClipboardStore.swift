@@ -58,6 +58,15 @@ final class ClipboardStore: ObservableObject {
         return built
     }
 
+    /// Moves an existing item to the top of its section (pinned stay above unpinned) and refreshes its time.
+    func bump(_ id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        var item = items.remove(at: index)
+        item.timestamp = Date()
+        insertAtTop(item)
+        scheduleSave()
+    }
+
     func togglePin(_ id: UUID) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
         items[index].pinned.toggle()

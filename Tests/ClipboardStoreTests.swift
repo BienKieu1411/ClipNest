@@ -108,4 +108,20 @@ func runClipboardStoreTests() {
         expect(s.items.isEmpty, "corrupt json starts empty")
         expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("items.json.bad").path), "corrupt file kept as items.json.bad")
     }
+
+    // bump: move an existing item to the top without duplicating
+    do {
+        let s = ClipboardStore(directory: makeTempDir(), saveDelay: 0)
+        for t in ["a", "b", "c"] { s.add(.text(t), source: nil) }   // c b a
+        let a = s.items.first { $0.text == "a" }!
+        s.bump(a.id)
+        expect(texts(s) == ["a", "c", "b"], "bump moves to top")
+        let b = s.items.first { $0.text == "b" }!
+        s.togglePin(b.id)                                            // b a c
+        let c = s.items.first { $0.text == "c" }!
+        s.bump(c.id)
+        expect(texts(s) == ["b", "c", "a"], "bump never goes above pinned items")
+        s.bump(UUID())
+        expect(s.items.count == 3, "bump of unknown id is a no-op")
+    }
 }

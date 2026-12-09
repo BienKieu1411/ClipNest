@@ -16,10 +16,7 @@ class AppSettings: ObservableObject {
     }
     
     @Published var maxItems: Int {
-        didSet {
-            UserDefaults.standard.set(maxItems, forKey: "maxItems")
-            NotificationCenter.default.post(name: .maxItemsChanged, object: maxItems)
-        }
+        didSet { UserDefaults.standard.set(maxItems, forKey: "maxItems") }
     }
     
     @Published var autoDeleteAfterDays: Int {
@@ -32,7 +29,15 @@ class AppSettings: ObservableObject {
         }
     }
     
+    /// Bundle IDs of apps whose copies are never recorded.
+    @Published var ignoredApps: [String] {
+        didSet { UserDefaults.standard.set(ignoredApps, forKey: "ignoredApps") }
+    }
+
+    var ignoredAppSet: Set<String> { Set(ignoredApps) }
+
     private init() {
+        self.ignoredApps = UserDefaults.standard.stringArray(forKey: "ignoredApps") ?? []
         self.launchAtLogin = UserDefaults.standard.bool(forKey: "launchAtLogin")
         
         if let savedMaxItems = UserDefaults.standard.object(forKey: "maxItems") as? Int {
@@ -49,8 +54,4 @@ class AppSettings: ObservableObject {
         
         self.showNotifications = UserDefaults.standard.bool(forKey: "showNotifications")
     }
-}
-
-extension Notification.Name {
-    static let maxItemsChanged = Notification.Name("maxItemsChanged")
 }

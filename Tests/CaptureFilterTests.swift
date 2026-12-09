@@ -32,4 +32,20 @@ func runCaptureFilterTests() {
     expect(CaptureFilter.chooseKind(hasFileURLs: false, string: big, hasImage: false) == .text, "huge text is still text kind")
 
     expect(CaptureFilter.contentHash(Data("a".utf8)) == "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb", "sha256 of 'a'")
+
+    // near-full notification state machine (bug: flag was never reset)
+    var r = CaptureFilter.nearFullDecision(count: 89, max: 100, alreadyNotified: false)
+    expect(!r.notify && !r.notified, "89/100 does not notify")
+    r = CaptureFilter.nearFullDecision(count: 90, max: 100, alreadyNotified: false)
+    expect(r.notify && r.notified, "90/100 notifies once")
+    r = CaptureFilter.nearFullDecision(count: 95, max: 100, alreadyNotified: true)
+    expect(!r.notify && r.notified, "already notified stays quiet")
+    r = CaptureFilter.nearFullDecision(count: 85, max: 100, alreadyNotified: true)
+    expect(!r.notify && r.notified, "between 80% and 90% keeps the flag")
+    r = CaptureFilter.nearFullDecision(count: 79, max: 100, alreadyNotified: true)
+    expect(!r.notify && !r.notified, "below 80% resets the flag")
+    r = CaptureFilter.nearFullDecision(count: 90, max: 100, alreadyNotified: r.notified)
+    expect(r.notify, "notifies again after a reset")
+    r = CaptureFilter.nearFullDecision(count: 0, max: 0, alreadyNotified: false)
+    expect(!r.notify, "max 0 never notifies")
 }

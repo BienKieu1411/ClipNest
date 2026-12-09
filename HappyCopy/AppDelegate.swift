@@ -12,7 +12,11 @@ import UserNotifications
 class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem?
     var popover = NSPopover()
-    var monitor = ClipboardMonitor()
+    lazy var monitor: ClipboardMonitor = {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let store = ClipboardStore(directory: base.appendingPathComponent("ClipNest", isDirectory: true))
+        return ClipboardMonitor(store: store)
+    }()
     
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Request notification permission
